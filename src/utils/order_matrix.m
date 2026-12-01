@@ -32,7 +32,7 @@ function Q = order_matrix(psi_coeffs, varargin)
     qzqx = -sqrt(4*pi/15)*b21;
 
     if strcmp(type, "xz")
-        Q = [qx2, qy2, qy2, qxqy, qyqz, qzqx];
+        Q = [qx2, qy2, qz2, qxqy, qyqz, qzqx];
     elseif strcmp(type, "xy")
         % apply rotation
         Q = [qx2, qz2, qy2, qzqx, qyqz, qxqy];
@@ -41,4 +41,3 @@ function Q = order_matrix(psi_coeffs, varargin)
     end
 
 end
-
