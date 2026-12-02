@@ -1,15 +1,22 @@
 function [L2, iLx, iLy, iLz] = angular_momentum(Lmax)
+% Build angular momentum operators
+%   L2 = |L|^2
+%   iLk, k \in {x, y, z}
+% Note that L2 is built as a vector instead. Use '.*' for it.
+%
+% Input
+%   Lmax: Maximum L for spectral basis (always all m >= 0 values)
+
     N = idx(Lmax, Lmax, Lmax);
 
     % L^2
-    i = 1:N;
     v = zeros(1,N);
     for l = 0:2:Lmax
         for m = -l:l
             v(idx(l,m,Lmax)) = l*(l+1);
         end
     end
-    L2 = sparse(i, i, v, N, N);
+    L2 = v;
 
     % iLx, iLy, iLz
     [ix, jx, vx] = deal(zeros(1,4*N)); nx = 0;
