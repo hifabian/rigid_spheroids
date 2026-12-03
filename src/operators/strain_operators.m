@@ -1,4 +1,4 @@
-function S = strain_operators(Lmax, iLx, iLy, iLz)
+function S = strain_operators(Lmax, iL)
 % Build strain operators
 %   S^{(2,m)} = 1/2(lambda_a-lambda_b+6) T^({2,m})
 % using
@@ -12,9 +12,10 @@ function S = strain_operators(Lmax, iLx, iLy, iLz)
 %
 % Input
 %   Lmax: Maximum L for spectral basis (always all m >= 0 values)
-%   iLx: Matrix for iLx operator
-%   iLy: Matrix for iLy operator
-%   iLz: Matrix for iLz operator
+%   iL:   Angular momentum operators
+%
+% Output
+%   S:    Strain operators {S^{(2,m)}, m=-2,...,2}
 
     N = idx(Lmax, Lmax, Lmax);
 
@@ -116,8 +117,8 @@ function S = strain_operators(Lmax, iLx, iLy, iLz)
 
     % remaining operators from commutators
     comm = @(A, B) A*B - B*A;
-    S21 = -1/sqrt(3)*comm(iLy, S20);
-    S2m1 = 1/sqrt(3)*comm(iLx, S20);
+    S21 = -1/sqrt(3)*comm(iL{2}, S20);
+    S2m1 = 1/sqrt(3)*comm(iL{1}, S20);
 
     S = {S2m2, S2m1, S20, S21, S22};
 

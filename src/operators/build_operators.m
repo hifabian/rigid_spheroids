@@ -1,4 +1,4 @@
-function [L2, iLx, iLy, iLz, S] = build_matrix(Lmax, varargin)
+function ops = build_operators(Lmax, varargin)
 % Build matrix representations of operators:
 %   L2 = |L|^2                      : negative Laplacian operator
 %   iLk, k \in {x, y, z}            : angular momentum operators
@@ -10,6 +10,12 @@ function [L2, iLx, iLy, iLz, S] = build_matrix(Lmax, varargin)
 %   verbose (default=false):        Verbose output
 %   store (default=true):           Store matrices
 %   alwaysread (default=true):     Always read matrix if available
+%
+% Output
+%   ops.Lmax:   Maximum L for spectral basis
+%   ops.L2:     L2 operator as a vector
+%   ops.iL:     Angular momentum operators {iLx, iLy, iLz}
+%   ops.S:      Strain operators {S^{(2,m)}, m=-2,...,2}
 
     parser = inputParser;
     addParameter(parser, 'verbose', true);
@@ -20,36 +26,37 @@ function [L2, iLx, iLy, iLz, S] = build_matrix(Lmax, varargin)
     store = parser.Results.store;
     alwaysread = parser.Results.alwaysread;
 
-    if isfile("data/matrices_"+Lmax+".mat")
+    if isfile("data/ops_"+Lmax+".mat")
         if verbose
             disp('> FILE FOUND: Reading matrices from file');
         end
-        load("data/matrices_"+Lmax+".mat", ...
-            'L2', 'iLx', 'iLy', 'iLz', 'S');
+        ops = load("data/ops_"+Lmax+".mat");
         return;
     end
 
-    if alwaysread && isfile("data/matrices_"+2048+".mat")
+    if alwaysread && isfile("data/ops_"+2048+".mat")
         if verbose
             disp('> FILE FOUND: Reading matrices from file (2048)');
         end
-        load("data/matrices_"+2048+".mat", ...
-             'L2', 'iLx', 'iLy', 'iLz', 'S');
+        ops = load("data/matrices_"+2048+".mat");
         N = idx(Lmax, Lmax, Lmax);
-        L2 = L2(1:N,1:N); iLz = iLz(1:N,1:N);
-        iLx = iLx(1:N,1:N); iLy = iLy(1:N,1:N);
-        for mu = -2:2, S{mu+3} = S{mu+3}(1:N,1:N); end
+        ops.Lmax = Lmax;
+        ops.L2 = ops.L2(1:N,1:N);
+        for k = 1:3, ops.iL{k} = ops.iL{k}(1:N,1:N); end
+        for mu = -2:2, ops.S{mu+3} = ops.S{mu+3}(1:N,1:N); end
         return;
     end
 
-    [L2, iLx, iLy, iLz] = angular_momentum(Lmax);
-    S = strain_operators(Lmax, iLx, iLy, iLz);
+    [L2, iL] = angular_momentum(Lmax);
+    S = strain_operators(Lmax, iL);
+
+    ops  = struct();
+    ops.Lmax = Lmax; ops.L2 = L2; ops.iL = iL; ops.S = S;
     
     if store
         if verbose
             disp('> Saving file for matrices');
         end
-        save("data/matrices_"+Lmax+".mat", ...
-             'L2', 'iLx', 'iLy', 'iLz', 'S');
+        save("data/ops_"+Lmax+".mat", '-struct', 'ops');
     end
 end

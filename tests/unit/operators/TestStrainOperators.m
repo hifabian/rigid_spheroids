@@ -2,13 +2,13 @@ classdef TestStrainOperators < matlab.unittest.TestCase
 % Tests for strain_operators.m. S{m+3} = S^{(2,m)}, m = -2..2.
     properties
         Lmax = 24;
-        S; iLx; iLy; iLz; lam; lv; mv;
+        S; iL; lam; lv; mv;
     end
 
     methods (TestMethodSetup)
         function buildMatrices(tc)
-            [~, tc.iLx, tc.iLy, tc.iLz] = angular_momentum(tc.Lmax);
-            tc.S = strain_operators(tc.Lmax, tc.iLx, tc.iLy, tc.iLz);
+            [~, tc.iL] = angular_momentum(tc.Lmax);
+            tc.S = strain_operators(tc.Lmax, tc.iL);
             N = idx(tc.Lmax, tc.Lmax, tc.Lmax);
             [tc.lv, tc.mv] = deal(zeros(N,1));
             for l = 0:2:tc.Lmax
@@ -82,11 +82,10 @@ classdef TestStrainOperators < matlab.unittest.TestCase
             % for all k and m: the five S^{(2,m)} transform like Y_{2,m}.
             % Covers the four construction rules plus 11 independent ones.
             L = tc.Lmax; blk = arrayfun(@(m) idx(2,m,L), -2:2);
-            iL = {tc.iLx, tc.iLy, tc.iLz};
             for k = 1:3
-                Rk = full(iL{k}(blk,blk));
+                Rk = full(tc.iL{k}(blk,blk));
                 for m = 1:5
-                    lhs = iL{k}*tc.S{m} - tc.S{m}*iL{k};
+                    lhs = tc.iL{k}*tc.S{m} - tc.S{m}*tc.iL{k};
                     rhs = sparse(size(lhs,1), size(lhs,2));
                     for mp = 1:5
                         rhs = rhs + Rk(mp,m)*tc.S{mp};
@@ -117,10 +116,10 @@ classdef TestStrainOperators < matlab.unittest.TestCase
             % U(fg) = (Uf)(Ug) and [U, Lambda] = 0  =>  U S(phi) U' = S(U phi),
             % exact at any truncation (U is block-diagonal in l).
             % +45 deg about z: x^2 - y^2 -> 2xy
-            U = expm(full(-pi/4*tc.iLz));
+            U = expm(full(-pi/4*tc.iL{3}));
             tc.verifyRotated(U, tc.S{5}, tc.S{1});
             % +90 deg about z: x^2 - y^2 -> -(x^2 - y^2)
-            U = expm(full(-pi/2*tc.iLz));
+            U = expm(full(-pi/2*tc.iL{3}));
             tc.verifyRotated(U, tc.S{5}, -tc.S{5});
         end
 
@@ -128,14 +127,14 @@ classdef TestStrainOperators < matlab.unittest.TestCase
             % -45 deg about y: xz -> (z^2 - x^2)/2, i.e. the extensional part
             % of xz-shear is planar extension in the xz-plane:
             %   S^{(2,1)} -> sqrt(3)/2 S^{(2,0)} - 1/2 S^{(2,2)}
-            U = expm(full(pi/4*tc.iLy));
+            U = expm(full(pi/4*tc.iL{2}));
             tc.verifyRotated(U, tc.S{4}, sqrt(3)/2*tc.S{3} - 0.5*tc.S{5});
         end
 
         function testCyclicAxisPermutation(tc)
             % +120 deg about (1,1,1)/sqrt(3): x -> y -> z -> x, so
             % xy -> yz -> zx -> xy
-            G = (tc.iLx + tc.iLy + tc.iLz)/sqrt(3);
+            G = (tc.iL{1}+tc.iL{2}+tc.iL{3})/sqrt(3);
             U = expm(full(-2*pi/3*G));
             tc.verifyRotated(U, tc.S{1}, tc.S{2});
             tc.verifyRotated(U, tc.S{2}, tc.S{4});
@@ -145,8 +144,8 @@ classdef TestStrainOperators < matlab.unittest.TestCase
         function testTruncationNested(tc)
             % Leading block of a larger Lmax equals the smaller Lmax
             Ls = tc.Lmax - 6; Ns = idx(Ls, Ls, Ls);
-            [~, sx, sy, sz] = angular_momentum(Ls);
-            Ss = strain_operators(Ls, sx, sy, sz);
+            [~, s] = angular_momentum(Ls);
+            Ss = strain_operators(Ls, s);
             for k = 1:5
                 tc.verifyEqual(full(tc.S{k}(1:Ns,1:Ns)), full(Ss{k}), ...
                     'AbsTol', 1e-14);

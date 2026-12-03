@@ -8,7 +8,8 @@ classdef TestAngularMomentum < matlab.unittest.TestCase
 
     methods (TestMethodSetup)
         function buildMatrices(tc)
-            [tc.L2, tc.iLx, tc.iLy, tc.iLz] = angular_momentum(tc.Lmax);
+            [tc.L2, iL] = angular_momentum(tc.Lmax);
+            tc.iLx = iL{1}; tc.iLy = iL{2}; tc.iLz = iL{3};
         end
     end
 
@@ -38,7 +39,7 @@ classdef TestAngularMomentum < matlab.unittest.TestCase
         function testCasimir(tc)
             % iLx^2 + iLy^2 + iLz^2 = -L^2 = -diag(l(l+1))
             C = tc.iLx^2 + tc.iLy^2 + tc.iLz^2;
-            tc.verifyLessThan(norm(C + tc.L2, 'fro'), ...
+            tc.verifyLessThan(norm(C + diag(tc.L2), 'fro'), ...
                 1e-12*norm(tc.L2, 'fro'));
         end
 
@@ -68,7 +69,8 @@ classdef TestAngularMomentum < matlab.unittest.TestCase
         function testTruncationNested(tc)
             % Leading block of a larger Lmax equals the smaller Lmax
             Ls = tc.Lmax - 6; Ns = idx(Ls, Ls, Ls);
-            [~, sx, sy, sz] = angular_momentum(Ls);
+            [~, s] = angular_momentum(Ls);
+            sx = s{1}; sy = s{2}; sz = s{3};
             tc.verifyEqual(full(tc.iLx(1:Ns,1:Ns)), full(sx), 'AbsTol', 1e-14);
             tc.verifyEqual(full(tc.iLy(1:Ns,1:Ns)), full(sy), 'AbsTol', 1e-14);
             tc.verifyEqual(full(tc.iLz(1:Ns,1:Ns)), full(sz), 'AbsTol', 1e-14);
