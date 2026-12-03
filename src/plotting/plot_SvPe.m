@@ -22,15 +22,15 @@ res_poly{1} = load(dataPath ...
 res_poly{2} = load(dataPath ...
     +"shear_poly_Normal_steady_4.809e-07_1.00.mat").result;
 
-Dr_mean = res_mono.Dr;
+Dr_mean = res_mono.input.Dr;
 
 [~, ~, ~, S] = order_parameters(res_mono.Q);
-sr = ((res_mono.Du(1,3,:).^2+res_mono.Du(2,3,:).^2).^0.5/Dr_mean);
-helper(squeeze(sr), S, 'handle', h_order);
+Pe = res_mono.input.rates/Dr_mean;
+helper(squeeze(Pe), S, 'handle', h_order);
 for i = 1:length(res_poly)
     [~, ~, ~, S] = order_parameters(res_poly{i}.Q);
-    sr = (res_poly{i}.Du(1,3,:).^2+res_poly{i}.Du(2,3,:).^2).^0.5/Dr_mean;
-    helper(squeeze(sr), S, 'handle', h_order);
+    Pe = res_poly{i}.input.rates/Dr_mean;
+    helper(squeeze(Pe), S, 'handle', h_order);
 end
 
 legend('Mono', 'Poly (Lognormal)', 'Poly (Normal)');

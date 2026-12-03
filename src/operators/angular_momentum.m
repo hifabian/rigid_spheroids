@@ -14,7 +14,7 @@ function [L2, iL] = angular_momentum(Lmax)
     N = idx(Lmax, Lmax, Lmax);
 
     % L^2
-    v = zeros(1,N);
+    v = zeros(N,1);
     for l = 0:2:Lmax
         for m = -l:l
             v(idx(l,m,Lmax)) = l*(l+1);

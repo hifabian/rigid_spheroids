@@ -12,6 +12,10 @@ classdef FlowInterface
 %
 % The discretization uses real spherical harmonics up to Lmax.
 
+    properties
+        rate (1,1) double {mustBeNonnegative, mustBeFinite} = 1
+    end
+
     properties (SetAccess = private)
         Lmax         % truncation
         I            % basis indices (xz-planar subset for 2x2, else 1:N)
@@ -38,8 +42,7 @@ classdef FlowInterface
             else
                 obj.I = 1:idx(ops.Lmax, ops.Lmax, ops.Lmax);
             end
-            obj.L2 = ops.L2(obj.I); 
-            obj.L2 = obj.L2(:);
+            obj.L2 = ops.L2(obj.I);
             iL = cellfun(@(A) A(obj.I,obj.I), ops.iL, 'UniformOutput', false);
             S  = cellfun(@(A) A(obj.I,obj.I), ops.S,  'UniformOutput', false);
             if obj.isConstant
@@ -49,24 +52,28 @@ classdef FlowInterface
             end
         end
 
-        function [W, SE] = matrices(obj, t)
+        function A = jacobian(obj, t, Dr, beta, n)
+            if nargin < 5, n = numel(obj.L2); end
+            k = 1:n;
             if obj.isConstant
-                W = obj.W; SE = obj.SE;
+                Wl = obj.W; SEl = obj.SE;
             else
                 [w, d] = obj.coef(t);
-                [W, SE] = FlowInterface.combine(obj.iL, obj.S, w, d);
+                [Wl, SEl] = FlowInterface.combine(obj.iL,obj.S,w,d);
             end
+            A = -Dr*spdiags(obj.L2(k),0,n,n) ...
+                + obj.rate*(-Wl(k,k) + beta*SEl(k,k));
         end
 
         function y = apply(obj, t, x, Dr, beta)
             if obj.isConstant
-                y = -Dr*obj.L2.*x - obj.W*x + beta*(obj.SE*x);
+                y = -Dr*obj.L2.*x + obj.rate*(-obj.W*x + beta*(obj.SE*x));
                 return;
             end
             [w, d] = obj.coef(t);
             y = -Dr*obj.L2.*x;
-            for k = 1:3, y = y-w(k)*(obj.iL{k}*x); end
-            for m = 1:5, y = y+beta*d(m)*(obj.S{m}*x); end
+            for k = 1:3, y = y-obj.rate*w(k)*(obj.iL{k}*x); end
+            for m = 1:5, y = y+obj.rate*beta*d(m)*(obj.S{m}*x); end
         end
 
     end

@@ -8,11 +8,11 @@ function [psi, info] = solve_steady(flow, Dr, beta, varargin)
 %   Dr:     Rotational diffusion coefficient (1 for nondimensional Du)
 %   beta:   Bretherton parameter
 %
-%   'Lmax'      (default flow.Lmax):  Maximum (even) l used
-%   'Ladaptive' (default false):      Double l until the l=2 coefficients
-%                                     change by less than 'threshold'
-%   'Lstart'    (default 16):         Initial (even) l when adaptive
-%   'threshold' (default 1e-6):       Relative change of l=2 coefficients
+%   'Lmax'      (default flow.Lmax):    Maximum (even) l used
+%   'Ladaptive' (default false):        Double l until the l=2 coefficients
+%               change by less than 'threshold'
+%   'Lstart'    (default 16):           Initial (even) l when adaptive
+%   'threshold' (default 1e-6):         Relative change of l=2 coefficients
 %
 % Output
 %   psi:    Full-basis coefficients, length idx(Lused, Lused, Lused)
@@ -38,7 +38,7 @@ function [psi, info] = solve_steady(flow, Dr, beta, varargin)
     ndof = @(L) nnz(flow.L2 <= L*(L+1));
     nmax = ndof(opt.Lmax);
     k = 1:nmax;
-    A = -Dr*spdiags(flow.L2,0,nmax,nmax) - flow.W(k,k) + beta*flow.SE(k,k);
+    A = flow.jacobian(0, Dr, beta, nmax);
     b00 = 1/sqrt(4*pi);
     l2 = find(flow.L2(k) == 6);  % l=2 terms
  
@@ -60,12 +60,12 @@ function [psi, info] = solve_steady(flow, Dr, beta, varargin)
                 break
             end
         end
+        err = err/max(norm(b(l2)), realmin);
         if ~converged
             warning('solve_steady:notConverged', ...
                 'Threshold %g not reached at Lmax = %d (err = %g).', ...
                 opt.threshold, L, err);
         end
-        err = err/max(norm(b(l2)), realmin);
     end
 
     psi = to_full_basis(b, flow.I(1:numel(b)), idx(L,L,L));

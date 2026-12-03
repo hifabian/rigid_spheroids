@@ -1,11 +1,11 @@
-function [q, w] = build_quadrature(mode, varargin)
+function [q, w, mass] = build_quadrature(mode, varargin)
 % Build quadrature rule for given probability density function.
 %
 % The following are available:
-%   [q, w] = buildDistributionNodes('gamma', k, theta, n)
-%   [q, w] = buildDistributionNodes('lognormal', mu, sigma, n)
-%   [q, w] = buildDistributionNodes('bounded', pdf, lmin, lmax, n)
-%   [q, w] = buildDistributionNodes('trapz', lv, fv)
+%   [q, w, mass] = build_quadrature('gamma', k, theta, n)
+%   [q, w, mass] = build_quadrature('lognormal', mu, sigma, n)
+%   [q, w, mass] = build_quadrature('bounded', pdf, lmin, lmax, n)
+%   [q, w, mass] = build_quadrature('trapz', lv, fv)
 %
 % NOTE: Unbounded quadrature rules may lead to prohibitely large q-values!
 %       Use bounded instead with large enough lmax-value
@@ -19,23 +19,26 @@ function [q, w] = build_quadrature(mode, varargin)
         case 'gamma'
             k = varargin{1}; theta = varargin{2}; n = varargin{3};
             [q, w] = gamma_quadrature(k, theta, n);
+            mass = 1;
     
         case 'lognormal'
             mu = varargin{1}; sigma = varargin{2}; n = varargin{3};
             [q, w] = lognormal_quadrature(mu, sigma, n);
+            mass = 1;
     
         case 'bounded'
             pdf = varargin{1};
             lmin = varargin{2}; lmax = varargin{3}; n = varargin{4};
             [q, w] = legendre_quadrature(pdf, lmin, lmax, n);
 
-            captured_mass = sum(w);
-            if captured_mass < 0.999
+            mass = sum(w);
+            if mass < 0.999
                 warning('build_quadrature:mass_loss', ...
                     ['Only %.4f%% of the distribution''s mass is captured within ' ...
                      '[%.1e, %.1e]. Increase bounds or n if necessary.'], ...
-                     100*captured_mass, lmin, lmax);
+                     100*mass, lmin, lmax);
             end
+            w = w / mass;
     
         case 'trapz'
             % Using trapezoidal rule, based on histogram density
@@ -45,6 +48,7 @@ function [q, w] = build_quadrature(mode, varargin)
             w = w .* fv;
             w = w / sum(w);
             q = lv;
+            mass = 1;
     
         otherwise
             error('build_quadrature:unknown_mode', ...

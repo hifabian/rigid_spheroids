@@ -14,17 +14,17 @@ res_poly{1} = load(dataPath ...
 res_poly{2} = load(dataPath ...
     +"shear_poly_Normal_steady_4.809e-07_1.00.mat").result;
 
-Dr_mean = res_mono.Dr;
+Dr_mean = res_mono.input.Dr;
 
 %% Plot data
 [~, ~, ~, ~, ~, ExtChi, ExtTheta] = order_parameters(res_mono.Q);
-sr = ((res_mono.Du(1,3,:).^2+res_mono.Du(2,3,:).^2).^0.5/Dr_mean);
-h_angle = helper(squeeze(sr), ExtTheta);
+Pe = res_mono.input.rates/Dr_mean;
+h_angle = helper(squeeze(Pe), ExtTheta);
 hold on;
 for i = 1:length(res_poly)
     [~, ~, ~, ~, ~, ExtChi, ExtTheta] = order_parameters(res_poly{i}.Q);
-    sr = ((res_poly{i}.Du(1,3,:).^2+res_poly{i}.Du(2,3,:).^2).^0.5/Dr_mean);
-    helper(squeeze(sr), ExtTheta, 'handle', h_angle);
+    Pe = res_poly{i}.input.rates/Dr_mean;
+    helper(squeeze(Pe), ExtTheta, 'handle', h_angle);
 end
 legend('Mono', 'Poly (Lognormal)', 'Poly (Normal)');
 legend('Location', 'best');

@@ -1,174 +1,120 @@
-function result = fp_steady(Du, q, w, Dr, beta, varargin)
-% Solve steady Fokker-Planck equation for rod suspensions.
+function result = fp_steady(Du0, Dr, beta, varargin)
+%% Steady Fokker-Planck solver for rod suspensions.
 %
-% Polydisperse if (q, w) form a grid (quadrature nodes and weights).
-% Monodisperse is solved if q is a scalar.
+% Du = rate * Du0, for one or several rates.
 %
-% The flow type is determined by Du, which may be a 3x3 matrix (single
-% flow rate) or a list of 3x3 matrices (multiple flow rates).
+%   result = fp_steady(Du0, Dr, beta)                   monodisperse
+%   result = fp_steady(Du0, Dr, beta, 'quad', quad)     polydisperse
+%   result = fp_steady(..., 'rates', rates)             rate sweep
 %
-% The equations may be solved adaptively, in which case `Lmax` determines
-% the maximum discretization size. The `threshold` is used to determine the
-% necessary size. This solves at least twice the problems and thus slow but
-% accurate around the specified `threshold`, which is used for `b_{2,m}'
-% only.
+% For order matrix Q, we use Q = [qx2, qy2, qz2, qxqy, qyqz, qzqx]
 %
-% NOTE: The quadrature nodes are not used explicitly, but should be
-%       accounted for in Dr.
+% Input
+%   Du0:    Velocity gradient (Du(i,j) = du_j/dx_i), 2x2 (xz) or 3x3
+%   Dr:     Rotational diffusion coefficient(s), scalar or one per node
+%   beta:   Bretherton parameter(s), scalar or one per node
 %
-% Input:
-%   Du:    (List of) velocity gradient(s) u_{j,i} (in 1/s)
-%   q:     Quadrature nodes, or
-%          rod length scalar (monodisperse) or vector (polydisperse)
-%   w:     Quadrature weights, or
-%          polydispersity probability density function f(q)
-%   Dr:    Rotational diffusion (scalar or vector for each rod)
-%   bv:    Bretherton parameter (scalar or vector for each rod)
+%   'quad'      (required if numel(Dr) > 1): quadrature rule with weights
+%               quad.w (one per node, sum 1); stored in the result
+%   'rates'     (default 1):        Multipliers of Du0, rate_i >= 0
+%   'psi'       (default false):    Return the coefficient vectors
+%   'Lmax'      (default 2048):     Set smaller if not adaptive
+%   'Ladaptive' (default true),     ...
+%   'Lstart'    (default 16),       ...
+%   'threshold' (default 1e-6):     Passed on to solve_steady
+%   'store'     (default true):     Passed on to build_operators 
+%   'verbose'   (default false)
 %
-%   Lmax      (default=2048):       Maximum L value (must be even)
-%   Ladaptive (default=false):      Adaptive flag
-%   threshold (default=1e-6):       Threshold for adaptive
-%   verbose   (default=false):      Verbose output
-%   store     (default=true):       Store matrix if not already
-%
-% Output:
-%   result.Du:       Input velocity gradients for all flows
-%   result.Dr:       Input diffusion rates for all rods
-%   result.bv:       Input Bretherton parameters for all rods
-%   result.q:        Input quadrature nodes / rod lengths
-%   result.w:        Input quadrature weights /
-%                    polydisperisty probability density function
-%
-%   result.Q:        Mean order parameter tensor for all flows
+% Output
+%   result.Q          n_rates x 6           weighted average of Q
+%   result.Qrod       n_rates x n_rods x 6  per rod
+%   result.Pe         n_rates x n_rods      rate_i / Dr_j
+%   result.L          n_rates x n_rods      Lused per solve
+%   result.converged  n_rates x n_rods
+%   result.psi        n_rates x n_rods cell (only if 'psi', true)
+%   result.input      Du0, Dr, beta, rates, quad
 
     parser = inputParser;
+    addParameter(parser,      'quad', []);
+    addParameter(parser,     'rates', 1);
+    addParameter(parser,       'psi', false);
     addParameter(parser,      'Lmax', 2048);
-    addParameter(parser, 'Ladaptive', false);
+    addParameter(parser, 'Ladaptive', true);
+    addParameter(parser,    'Lstart', 16);
     addParameter(parser, 'threshold', 1e-6);
-    addParameter(parser,   'verbose', false);
     addParameter(parser,     'store', true);
+    addParameter(parser,   'verbose', false);
 
     parse(parser, varargin{:});
+    opt = parser.Results;
 
-    Lmax      = parser.Results.Lmax;
-    Ladaptive = parser.Results.Ladaptive;
-    threshold = parser.Results.threshold;
-    verbose   = parser.Results.verbose;
-    store     = parser.Results.store;
-
-    if length(size(Du)) == 2 % Single Du
-        ftlength = 1;
-        result.Du = repmat(Du, 1, 1, ftlength);
-    else % List of Du
-        ftlength = size(Du, 3);
-        result.Du = Du;
-    end
-
-    LmaxInfo = 0;
-    if verbose
-        disp("> Solving "+ftlength+"x"+length(w)+" problem(s)");
-        disp("> Lmax = "+Lmax+" (adaptive ? "+Ladaptive+")");
-    end
-
-    if isscalar(beta)
-        result.bv = beta*ones(1,length(w));
+    % Input validation (assert)
+    assert(isnumeric(Du0), 'fp_steady:Du0', ...
+        'Du0 must be a constant gradient; use fp_unsteady for Du(t).');
+    nrod = numel(Dr);
+    assert(nrod >= 1 && all(Dr(:) > 0 & isfinite(Dr(:))), 'fp_steady:Dr', ...
+        'Dr must be positive and finite.');
+    if isscalar(beta), beta = repmat(beta, 1, nrod); end
+    assert(numel(beta) == nrod, 'fp_steady:beta', ...
+        'beta must be scalar or have one entry per node (%d).', nrod);
+    if isempty(opt.quad)
+        assert(nrod == 1, 'fp_steady:quad', ...
+            'A quadrature rule is required for %d nodes.', nrod);
+        w = 1;
     else
-        result.bv = beta;
+        w = opt.quad;
+        assert(numel(w) == nrod, 'fp_steady:quad', ...
+            'quad.w has %d weights for %d nodes.', numel(w), nrod);
+        assert(abs(sum(w) - 1) < 1e-10, 'fp_steady:quad', ...
+            'Quadrature weights must sum to 1 (sum = %g).', sum(w));
     end
+    rates = opt.rates(:).';
+    assert(all(rates >= 0 & isfinite(rates)), 'fp_steady:rates', ...
+        'rates must be non-negative and finite.');
 
-    if isscalar(Dr)
-        result.Dr = Dr*ones(1,length(w));
-    else
-        result.Dr = Dr;
-    end
+    % Operators
+    ops = build_operators(opt.Lmax, ...
+        'store', opt.store, 'verbose', opt.verbose);
+    flow = FlowInterface(Du0, ops);
+    solver_opt = {'Lmax', opt.Lmax, 'Ladaptive', opt.Ladaptive, ...
+                  'threshold', opt.threshold};
 
-    result.q = q;
-    result.w = w;
+    % Solve
+    nrate = numel(rates);
+    [~, order] = sort(rates);
+    Qrod = zeros(nrate, nrod, 6);
+    Lused = zeros(nrate, nrod);
+    conv = false(nrate, nrod);
+    if opt.psi, psi_all = cell(nrate, nrod); end
 
-    result.Q = zeros(ftlength,6);
-
-    % Pre-built operators (maximum size):
-    if ~Ladaptive
-        % non addaptive, or adaptive
-        Lhmax = Lmax;
-        Nh = idx(Lhmax, Lhmax, Lhmax);
-
-        [L2h, Gxzh, Lyh, Gyzh, Lxh] = build_matrix(Lhmax, ...
-            'verbose', verbose, 'store', store);
-        b = zeros(size(L2h,1)+1,1); % right-hand-side
-        b(1) = 1;
-    else  % Adaptive, using large precomputed matrix
-        [L2, Gxz, iLy, Gyz, iLx] = build_matrix(Lmax, ...
-            'verbose', verbose, 'store', store);
-        b = zeros(size(L2,1)+1,1); % right-hand-side
-        b(1) = 1;
-
-        Lhmax = 16;
-        Nh = idx(Lhmax, Lhmax, Lhmax);
-
-        L2h = L2(1:Nh,1:Nh);
-        Gxzh = Gxz(1:Nh,1:Nh); Lyh = iLy(1:Nh,1:Nh);
-        Gyzh = Gyz(1:Nh,1:Nh); Lxh = iLx(1:Nh,1:Nh);
-    end
-
-    for i = 1:ftlength
-        Q = zeros(length(w), 6);
-        for j = 1:length(w)
-
-            % High accuracy solution
-            A = assemble_steady(result.Du(:,:,i), result.Dr(j), ...
-                result.bv(j), L2h, Gxzh, Lyh, Gyzh, Lxh);
-            psi_coeff = A \ b(1:Nh+1);
-
-            if Ladaptive
-                err = inf;
-                % Refine until small
-                while err > threshold*norm(psi_coeff(3:7))
-                    if Lhmax == Lmax
-                        disp("> WARNING: Cannot achieve "+ ...
-                             "threshold with given Lmax!");
-                        break
-                    end
-                    Lhmax = min(Lmax, Lhmax*2);
-                    LmaxInfo = max(Lhmax, LmaxInfo);
-                    Nh = idx(Lhmax, Lhmax, Lhmax);
-                    % Cut matrices
-                    L2h = L2(1:Nh,1:Nh);
-                    Gxzh = Gxz(1:Nh,1:Nh); Lyh = iLy(1:Nh,1:Nh);
-                    Gyzh = Gyz(1:Nh,1:Nh); Lxh = iLx(1:Nh,1:Nh);
-                    % Set high -> low
-                    psi_ref = psi_coeff;
-                    % Recompute high accuracy solution
-                    A = assemble_steady( ...
-                        result.Du(:,:,i), result.Dr(j), result.bv(j), ...
-                        L2h, Gxzh, Lyh, Gyzh, Lxh);
-                    psi_coeff = A \ b(1:Nh+1);
-                    err = norm(psi_ref(3:7)-psi_coeff((3:7)));
-                end
-                % Check if too small, then decrease resolution for next
-                % step
-                if Lhmax > 32 && err < 1e-2*threshold*norm(psi_coeff(3:7))
-                    Lhmax = 0.25*Lhmax;
-                end
+    for j = 1:nrod
+        Lstart = opt.Lstart;
+        for i = order
+            flow.rate = rates(i);
+            [psi, info] = solve_steady(flow, Dr(j), beta(j), ...
+                                       solver_opt{:}, ...
+                                       'Lstart', Lstart);
+            Qrod(i,j,:) = order_matrix(psi);
+            Lused(i,j) = info.Lused;
+            conv(i,j) = info.converged;
+            if opt.psi, psi_all{i,j} = psi; end
+            Lstart = max(16, 2*floor(info.Lused/4));
+            if opt.verbose
+                fprintf('rod %d/%d, rate %g (Pe = %g): L = %d\n', ...
+                    j, nrod, rates(i), rates(i)/Dr(j), info.Lused);
             end
-
-            psi_coeff = psi_coeff(2:end); % drop Lagrange multiplier
-            Q(j,:) = order_matrix(psi_coeff);
         end
-
-        % Averaging using linearity of Q calculation 
-        % (changing integral order) since Q = A_i*psi_{2,i}+B
-        if length(w) > 1
-            result.Q(i,:) = pagemtimes(w',Q);  % Polydisperse
-        else
-            result.Q(i,:) = Q;  % Monodisperse
-        end
-
     end
 
-    if verbose
-        disp("> max(Lmax) = "+LmaxInfo);
-    end
-
+    % Output
+    result = struct();
+    result.Q = reshape(sum(Qrod .* reshape(w, 1, nrod), 2), nrate, 6);
+    result.Qrod = Qrod;
+    result.Pe = rates(:)./Dr(:).';
+    result.L = Lused;
+    result.converged = conv;
+    if opt.psi, result.psi = psi_all; end
+    result.input = struct('Du0', Du0, 'Dr', Dr, 'beta', beta, ...
+                          'rates', rates, 'quad', opt.quad);
 end
 

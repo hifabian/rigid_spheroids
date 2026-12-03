@@ -18,7 +18,7 @@ lsigma = lmean*0.5;  % Length distribution standard deviation
 rp   = lmean/dmean;              % (0: disk, 1: sphere, +infty: rod)
 beta = (rp.^2 - 1)./(rp.^2 + 1); % (-1: disk, 0: sphere, 1: rod)
 
-lmin = max(lmean - 6*lsigma,lmean/rp);
+lmin = max(lmean - 6*lsigma, lmean/rp);
 lmax = lmean + 8*lsigma;
 
 % Distributions
@@ -30,12 +30,13 @@ lognormal = makedist('Lognormal', ...
 %% Simple shear information
 Pe = logspace(-3,4,50);
 Dr_mean = 3*kB*Temp*log(rp)/(pi*eta*lmean^3);
-Du = repmat([0,0,0;0,0,0;0,0,0], 1, 1, length(Pe));
-Du(1,3,:) = Dr_mean*Pe;
+Du = [0,0,1;
+      0,0,0;
+      0,0,0];
 
 % Monodisperse
-result = fp_steady(Du, lmean, 1.0, Dr_mean, beta, 'verbose', true, ...
-    'Ladaptive', true, 'Lmax', 1024, 'threshold', 1e-4);
+result = fp_steady(Du, Dr_mean, beta, 'rates', Dr_mean*Pe, ...
+    'verbose', true, 'Ladaptive', true, 'Lmax', 1024, 'threshold', 1e-4);
 save(dataPath+"shear_mono_steady_"+lmean+"_"+num2str(beta, '%.2f') ...
     +".mat", 'result');
 
@@ -45,11 +46,12 @@ for i = 1:length(distributions)
     [lv, fv] = build_quadrature('bounded', @(x) pdf(distributions{i}, x), ...
         lmin, lmax, 30);
 
-    rp = ((1+beta)./(1-beta)).^0.5;  % Aspect ratios
-    Dr = 3*kB*Temp*log(rp)./(pi*eta*lv.^3);  % Diffusion rates
+    rp_j   = lv / dmean;
+    beta_j = (rp_j.^2 - 1) ./ (rp_j.^2 + 1);
+    Dr     = 3*kB*Temp*log(rp_j) ./ (pi*eta*lv.^3);
 
-    result = fp_steady(Du, lv, fv, Dr, beta, 'verbose', true, ...
-        'Ladaptive', true, 'Lmax', 1024, 'threshold', 1e-4);
+    result = fp_steady(Du, Dr, beta_j, 'rates', Dr_mean*Pe, 'quad', fv, ...
+        'verbose', true, 'Ladaptive', true, 'Lmax', 1024, 'threshold', 1e-4);
     save(dataPath+"shear_poly_"+distributions{i}.DistributionName ...
         +"_steady_"+lmean+"_"+num2str(beta, '%.2f')+".mat", 'result');
 end

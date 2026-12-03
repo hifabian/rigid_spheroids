@@ -21,20 +21,26 @@ classdef TestFlowInterface < matlab.unittest.TestCase
         end
     end
 
+    methods (TestMethodSetup)
+        function seed(~)
+            rng(1);
+        end
+    end
+
     methods (Test)
         function testConstantFull(tc)
             f = FlowInterface(tc.Du3, tc.ops);
             tc.verifyTrue(f.isConstant);
             tc.verifyEqual(f.I, 1:tc.N);
             tc.verifyEqual(f.L2, tc.ops.L2);
-            [W, SE] = f.matrices();
+            tc.verifyEqual(f.rate, 1);
             [Wr, SEr] = tc.reference(tc.Du3);
-            tc.verifyLessThan(norm(full(W - Wr), 'fro'), tc.tol);
-            tc.verifyLessThan(norm(full(SE - SEr), 'fro'), tc.tol);
+            tc.verifyLessThan(norm(full(f.W - Wr), 'fro'), tc.tol);
+            tc.verifyLessThan(norm(full(f.SE - SEr), 'fro'), tc.tol);
         end
 
         function testConstantPlanarIsSubblock(tc)
-            % 2x2 input: I = plane_indices, matrices = sub-blocks of the
+            % 2x2 input: I = plane_indices, operators = sub-blocks of the
             % full operators for the embedded 3x3 gradient
             D3 = zeros(3); D3([1 3], [1 3]) = tc.Du2;
             f2 = FlowInterface(tc.Du2, tc.ops);
@@ -42,16 +48,18 @@ classdef TestFlowInterface < matlab.unittest.TestCase
             I = plane_indices(tc.Lmax);
             tc.verifyEqual(f2.I, I);
             tc.verifyEqual(f2.L2, tc.ops.L2(I));
-            [W2, SE2] = f2.matrices(); [W3, SE3] = f3.matrices();
-            tc.verifyLessThan(norm(full(W2 - W3(I,I)), 'fro'), tc.tol);
-            tc.verifyLessThan(norm(full(SE2 - SE3(I,I)), 'fro'), tc.tol);
+            tc.verifyLessThan(norm(full(f2.W - f3.W(I,I)), 'fro'), tc.tol);
+            tc.verifyLessThan(norm(full(f2.SE - f3.SE(I,I)), 'fro'), tc.tol);
+            A2 = f2.jacobian(0, 1.2, 0.8); A3 = f3.jacobian(0, 1.2, 0.8);
+            tc.verifyLessThan(norm(full(A2 - A3(I,I)), 'fro'), tc.tol);
         end
 
         function testApplyConstant(tc)
+            % apply against an independently assembled operator
             f = FlowInterface(tc.Du3, tc.ops);
-            [W, SE] = f.matrices();
+            [Wr, SEr] = tc.reference(tc.Du3);
             x = randn(tc.N, 1); Dr = 0.7; beta = 0.85;
-            A = -Dr*spdiags(f.L2, 0, tc.N, tc.N) - W + beta*SE;
+            A = -Dr*spdiags(tc.ops.L2, 0, tc.N, tc.N) - Wr + beta*SEr;
             tc.verifyEqual(f.apply(0, x, Dr, beta), A*x, 'AbsTol', tc.tol);
         end
 
@@ -63,9 +71,8 @@ classdef TestFlowInterface < matlab.unittest.TestCase
             x = randn(tc.N, 1); Dr = 1.3; beta = 0.6;
             for t = [0 0.4 2.1]
                 g = FlowInterface(Du(t), tc.ops);
-                [W, SE] = f.matrices(t); [Wg, SEg] = g.matrices();
-                tc.verifyLessThan(norm(full(W - Wg), 'fro'), tc.tol);
-                tc.verifyLessThan(norm(full(SE - SEg), 'fro'), tc.tol);
+                tc.verifyLessThan(norm(full(f.jacobian(t, Dr, beta) ...
+                    - g.jacobian(t, Dr, beta)), 'fro'), tc.tol);
                 tc.verifyEqual(f.apply(t, x, Dr, beta), ...
                     g.apply(t, x, Dr, beta), 'AbsTol', tc.tol);
             end
@@ -112,6 +119,56 @@ classdef TestFlowInterface < matlab.unittest.TestCase
                 tc.verifyEqual(x'*f.apply(0, x, 0, 0), 0, 'AbsTol', tc.tol);
             end
         end
+
+        function testRateScaling(tc)
+            % flow.rate = r behaves like the gradient r*Du0, in both
+            % apply and jacobian, constant and time-dependent
+            r = 2.7; x = randn(tc.N, 1); Dr = 0.9; beta = 0.8;
+            f = FlowInterface(tc.Du3, tc.ops); f.rate = r;
+            g = FlowInterface(r*tc.Du3, tc.ops);
+            tc.verifyEqual(f.apply(0, x, Dr, beta), g.apply(0, x, Dr, beta), ...
+                'AbsTol', tc.tol);
+            tc.verifyLessThan(norm(full(f.jacobian(0, Dr, beta) ...
+                - g.jacobian(0, Dr, beta)), 'fro'), tc.tol);
+            ft = FlowInterface(@(t) tc.Du3*cos(t), tc.ops); ft.rate = r;
+            gt = FlowInterface(@(t) r*tc.Du3*cos(t), tc.ops);
+            tc.verifyEqual(ft.apply(0.3, x, Dr, beta), ...
+                gt.apply(0.3, x, Dr, beta), 'AbsTol', tc.tol);
+            tc.verifyLessThan(norm(full(ft.jacobian(0.3, Dr, beta) ...
+                - gt.jacobian(0.3, Dr, beta)), 'fro'), tc.tol);
+        end
+
+        function testZeroRateIsDiffusion(tc)
+            f = FlowInterface(tc.Du3, tc.ops); f.rate = 0;
+            A = f.jacobian(0, 1.4, 0.9);
+            tc.verifyEqual(full(A), full(-1.4*spdiags(tc.ops.L2, 0, tc.N, tc.N)));
+        end
+
+        function testJacobianMatchesApply(tc)
+            % Both public entry points describe the same operator
+            x = randn(tc.N, 1); Dr = 1.1; beta = 0.7;
+            for f = {FlowInterface(tc.Du3, tc.ops), ...
+                     FlowInterface(@(t) tc.Du3*(1+t), tc.ops)}
+                fl = f{1}; fl.rate = 1.9;
+                tc.verifyEqual(fl.jacobian(0.4, Dr, beta)*x, ...
+                    fl.apply(0.4, x, Dr, beta), 'AbsTol', tc.tol);
+            end
+        end
+
+        function testJacobianLeadingBlock(tc)
+            f = FlowInterface(tc.Du3, tc.ops); n = idx(4, 4, tc.Lmax);
+            A = f.jacobian(0, 1, 0.9); An = f.jacobian(0, 1, 0.9, n);
+            tc.verifyEqual(full(An), full(A(1:n, 1:n)));
+        end
+
+        function testRateValidation(tc)
+            % Negative or non-finite rates are rejected by the property
+            % validators (any error class, to be robust across releases)
+            f = FlowInterface(tc.Du3, tc.ops);
+            tc.verifyError(@() tc.setRate(f, -1), ?MException);
+            tc.verifyError(@() tc.setRate(f, Inf), ?MException);
+            tc.verifyError(@() tc.setRate(f, [1 2]), ?MException);
+        end
     end
 
     methods (Access = private)
@@ -121,11 +178,9 @@ classdef TestFlowInterface < matlab.unittest.TestCase
             for k = 1:3, W  = W  + w(k)*tc.ops.iL{k}; end
             for m = 1:5, SE = SE + d(m)*tc.ops.S{m};  end
         end
-    end
 
-    methods (Static, Access = private)
-        function D = switchSize(t, D2, D3)
-            if t == 0, D = D2; else, D = D3; end
+        function setRate(~, f, r)
+            f.rate = r;   % value class: only the local copy changes
         end
     end
 end

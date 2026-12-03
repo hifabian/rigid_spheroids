@@ -46,13 +46,13 @@ classdef TestPlaneIndices < matlab.unittest.TestCase
             % Operators of an xz-flow (iLy, S^{(2,0)}, S^{(2,1)}, S^{(2,2)})
             % do not couple I to its complement; the others do
             L = tc.Lmax; N = idx(L, L, L);
-            [~, iLx, iLy, iLz] = angular_momentum(L);
-            S = strain_operators(L, iLx, iLy, iLz);
+            [~, iL] = angular_momentum(L);
+            S = strain_operators(L, iL);
             I = plane_indices(L); J = setdiff(1:N, I);
-            for A = {iLy, S{3}, S{4}, S{5}}
+            for A = {iL{2}, S{3}, S{4}, S{5}}
                 tc.verifyEqual(nnz(A{1}(J, I)) + nnz(A{1}(I, J)), 0);
             end
-            for A = {iLx, iLz, S{1}, S{2}}
+            for A = {iL{1}, iL{3}, S{1}, S{2}}
                 tc.verifyGreaterThan(nnz(A{1}(J, I)), 0);
             end
         end
