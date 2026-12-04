@@ -6,7 +6,7 @@ classdef TestOrderMatrix < matlab.unittest.TestCase
             N = idx(Lmax, Lmax, Lmax);
             psi = zeros(N,1);
             psi(idx(0,0,Lmax)) = 1/sqrt(4*pi);
-            Q = order_matrix(psi, 'type', 'xz');
+            Q = order_matrix(psi);
             % Diagonal entries should all equal 1/3
             tc.verifyEqual(Q(1), Q(2), 'AbsTol', 1e-12);
             tc.verifyEqual(Q(2), Q(3), 'AbsTol', 1e-12);
@@ -23,7 +23,7 @@ classdef TestOrderMatrix < matlab.unittest.TestCase
             psi = zeros(N,1);
             psi(idx(0,0,Lmax)) = 1/sqrt(4*pi);
             psi(idx(2,0,Lmax)) = 0.1;
-            Q = order_matrix(psi, 'type', 'xz');
+            Q = order_matrix(psi');
             tc.verifyEqual(Q(1)+Q(2)+Q(3), 0, 'AbsTol', 1e-12);
         end
 
@@ -34,7 +34,7 @@ classdef TestOrderMatrix < matlab.unittest.TestCase
             psi = zeros(N,1);
             psi(idx(0,0,Lmax)) = 1/sqrt(4*pi);
             psi(idx(2,0,Lmax)) = 0.1;
-            Q = order_matrix(psi, 'type', 'xz');
+            Q = order_matrix(psi);
             tc.verifyGreaterThan(Q(3), Q(1));  % qz2 > qx2
             tc.verifyGreaterThan(Q(3), Q(2));  % qz2 > qy2
         end
@@ -46,7 +46,7 @@ classdef TestOrderMatrix < matlab.unittest.TestCase
             psi = zeros(N,1);
             psi(idx(0,0,Lmax)) = 1/sqrt(4*pi);
             psi(idx(2,2,Lmax)) = 0.1;
-            Q = order_matrix(psi, 'type', 'xz');
+            Q = order_matrix(psi);
             tc.verifyNotEqual(Q(1), Q(2));  % qx2 != qy2
             tc.verifyEqual(Q(1)+Q(2)+Q(3), 0, 'AbsTol', 1e-12);
         end
