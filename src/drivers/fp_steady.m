@@ -115,6 +115,6 @@ function result = fp_steady(Du0, Dr, beta, varargin)
     result.converged = conv;
     if opt.psi, result.psi = psi_all; end
     result.input = struct('Du0', Du0, 'Dr', Dr, 'beta', beta, ...
-                          'rates', rates, 'quad', opt.quad);
+                          'rates', rates, 'quad', w);
 end
 

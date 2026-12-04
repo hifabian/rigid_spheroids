@@ -26,10 +26,9 @@ res_poly{1} = load(dataPath ...
 res_poly{2} = load(dataPath ...
     +"shear_poly_Lognormal_unsteady_4.809e-07_1.00_"+num2str(Pe, '%.2f')+"-2").result;
 
-lmean = res_mono.q;
-rp = ((1+res_mono.bv)./(1-res_mono.bv)).^0.5;
-Dr_mean = 3*kB*Temp*log(rp)/(pi*eta*lmean^3);
-srPe = res_mono.Du0(3,1)/res_mono.Dr;
+
+Dr_mean = res_mono.input.initial.Dr;
+srPe = res_mono.input.initial.rates/Dr_mean;
 
 %% Plot data
 [~, ~, ~, S] = order_parameters(res_mono.Q);

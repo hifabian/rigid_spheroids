@@ -27,7 +27,6 @@ classdef FlowInterface
     end
 
     methods
-
         function obj = FlowInterface(Du, ops)
             obj.Lmax = ops.Lmax;
             obj.isConstant = isnumeric(Du);
@@ -66,16 +65,31 @@ classdef FlowInterface
         end
 
         function y = apply(obj, t, x, Dr, beta)
+            n = numel(x);
+            k = 1:n;
             if obj.isConstant
-                y = -Dr*obj.L2.*x + obj.rate*(-obj.W*x + beta*(obj.SE*x));
+                y = -Dr*obj.L2(k).*x ...
+                    + obj.rate*(-obj.W(k,k)*x + beta*(obj.SE(k,k)*x));
                 return;
             end
             [w, d] = obj.coef(t);
-            y = -Dr*obj.L2.*x;
-            for k = 1:3, y = y-obj.rate*w(k)*(obj.iL{k}*x); end
-            for m = 1:5, y = y+obj.rate*beta*d(m)*(obj.S{m}*x); end
+            y = -Dr*obj.L2(k).*x;
+            for j = 1:3, y = y-obj.rate*w(j)*(obj.iL{j}(k,k)*x); end
+            for m = 1:5, y = y+obj.rate*beta*d(m)*(obj.S{m}(k,k)*x); end
         end
 
+        function obj = truncate(obj, L)
+            assert(mod(L, 2) == 0 && L >= 2 && L <= obj.Lmax, ...
+                'FlowInterface:truncate', 'L must be even and <= %d.', obj.Lmax);
+            k = 1:nnz(obj.L2 <= L*(L+1));
+            obj.Lmax = L; obj.I = obj.I(k); obj.L2 = obj.L2(k);
+            if obj.isConstant
+                obj.W = obj.W(k,k); obj.SE = obj.SE(k,k);
+            else
+                obj.iL = cellfun(@(A) A(k,k), obj.iL, 'UniformOutput', false);
+                obj.S  = cellfun(@(A) A(k,k), obj.S,  'UniformOutput', false);
+            end
+        end
     end
 
     methods (Static, Access = private)

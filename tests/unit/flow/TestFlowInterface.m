@@ -169,6 +169,16 @@ classdef TestFlowInterface < matlab.unittest.TestCase
             tc.verifyError(@() tc.setRate(f, Inf), ?MException);
             tc.verifyError(@() tc.setRate(f, [1 2]), ?MException);
         end
+
+        function testTruncateReturnsCopy(tc)
+            f = FlowInterface(tc.Du3, tc.ops);
+            g = f.truncate(4);
+            tc.verifyEqual(f.Lmax, tc.Lmax);
+            tc.verifyEqual(numel(f.L2), tc.N);
+            tc.verifyEqual(g.Lmax, 4);
+            tc.verifyEqual(numel(g.L2), idx(4, 4, 4));
+            tc.verifyEqual(full(g.W), full(f.W(1:numel(g.L2), 1:numel(g.L2))));
+        end
     end
 
     methods (Access = private)

@@ -14,7 +14,7 @@ function Q = order_matrix(psi)
         b2m1 = psi(idx(2,-1,Lmax));
         b2m2 = psi(idx(2,-2,Lmax));
     else
-        Lmax = lmdx(length(psi,2));
+        Lmax = lmdx(size(psi,2));
         b20 = psi(:,idx(2,0,Lmax));
         b21 = psi(:,idx(2,1,Lmax));
         b22 = psi(:,idx(2,2,Lmax));

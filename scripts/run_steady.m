@@ -30,9 +30,8 @@ lognormal = makedist('Lognormal', ...
 %% Simple shear information
 Pe = logspace(-3,4,50);
 Dr_mean = 3*kB*Temp*log(rp)/(pi*eta*lmean^3);
-Du = [0,0,1;
-      0,0,0;
-      0,0,0];
+Du = [0,1;
+      0,0];
 
 % Monodisperse
 result = fp_steady(Du, Dr_mean, beta, 'rates', Dr_mean*Pe, ...

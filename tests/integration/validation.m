@@ -9,6 +9,9 @@ set(groot, 'defaultTextInterpreter', 'latex');
 set(groot, 'defaultAxesTickLabelInterpreter', 'latex');
 set(groot, 'defaultLegendInterpreter', 'latex');
 
+% build operators, or read stored ones
+ops = build_operators(2048);
+
 %% Comparison with: Férec et al, JNNFM 155, 20-29 (2008).
 t = 0:0.1:30;
 Pe = [1, 10, 100, 1000];
@@ -58,19 +61,22 @@ for idx = 1:length(Pe)
     plot(ax(3),refdata(:,1),refdata(:,2)-1/3,'ko','MarkerFaceColor','k','MarkerSize',3);
 
     % Find Lmax
-    Du = [0,0,0;0,0,0;Pe(idx),0,0];
-    psi0coeff = solve_steady(2048, 1.0, Du, 'Ladaptive', true);
-    [Lmax,~] = lmdx(size(psi0coeff,1));
-    
+    Du = [0,0,0;Pe(idx),0,0;0,0,0];
+    flow = FlowInterface(Du, ops);
+    [~, info] = solve_steady(flow, 1.0, 1.0, 'Ladaptive', true);
+    Lmax = info.Lused;
+
+    % Initial
+    Du0 = [0,0,0;0,0,0;0,0,0];
+    flow0 = FlowInterface(Du0, ops);
+    psi0 = solve_steady(flow0, 1.0, 1.0, 'Lmax', Lmax, 'Ladaptive', false);
 
     % Solve unsteady
-    psi0coeff = solve_steady(Lmax, 1.0, [0,0,0;0,0,0;0,0,0], ...
-        'store', false);
     t = t./Pe(idx);  % Rescaled time
-    [t, psicoeff] = solve_unsteady(t, psi0coeff, 1.0, 1.0, Du);
+    [t, psi] = solve_unsteady(flow, 1.0, 1.0, psi0, t, 'Lout', 2);
     t = t.*Pe(idx);
 
-    Q = order_matrix(psicoeff, 'type', 'xy');
+    Q = order_matrix(psi);
 
     plot(ax(1), t, Q(:,1), 'r','LineWidth',1.0,'LineStyle',lstyle(idx));
     plot(ax(2), t, Q(:,4), 'g','LineWidth',1.0,'LineStyle',lstyle(idx));
@@ -144,39 +150,16 @@ plot(ax(2), refdata(:,1),refdata(:,2), 'ko', 'MarkerFaceColor', 'k','MarkerSize'
 refdata = readmatrix(reffiler+"1.0.csv");
 plot(ax(2), refdata(:,1),refdata(:,2), 'ko', 'MarkerFaceColor', 'k','MarkerSize',3)
 
-% Test: solve_steady (slow for this!)
-S = zeros(size(invPe));
-R = zeros(size(invPe));
-for idx = 1:length(invPe)
-    Du = [0,0,0;0,0,0;1/invPe(idx),0,0];
-    psicoeff = solve_steady(1024, 0.9, Du, ...
-                            'Ladaptive', true);
-    Q = order_matrix(psicoeff, 'type', 'xy');
-    [~, ~, ~, S(idx), R(idx)] = order_parameters(Q);
-end
+% Test: fp_steady (and thus solve_steady)
+res = fp_steady([0,0;1,0], 1.0, 0.9, 'rates', 1./invPe);
+[~, ~, ~, S, R] = order_parameters(res.Q);
 plot(ax(1), invPe, S, 'r', 'LineWidth', 1.0)
 plot(ax(2), invPe, R, 'r', 'LineWidth', 1.0)
 
-
-for idx = 1:length(invPe)
-    Du = [0,0,0;0,0,0;1/invPe(idx),0,0];
-    psicoeff = solve_steady(1024, 1.0, Du, ...
-                            'Ladaptive', true);
-    Q = order_matrix(psicoeff, 'type', 'xy');
-    [~, ~, ~, S(idx), R(idx)] = order_parameters(Q);
-end
+res = fp_steady([0,0;1,0], 1.0, 1.0, 'rates', 1./invPe);
+[~, ~, ~, S, R] = order_parameters(res.Q);
 plot(ax(1), invPe, S, 'r', 'LineWidth', 1.0)
 plot(ax(2), invPe, R, 'r', 'LineWidth', 1.0)
-
-% % Test: fp_steady (beta != 1 only)
-% Du = repmat([0,0,0;0,0,0;0,0,0],1,1,length(invPe));
-% Du(3,1,:) = 1./invPe;
-% result = fp_steady(Du, 3.8674e-07, 1.0, 1.0, 0.9, ...
-%     'verbose', true, ...
-%     'Ladaptive', true, 'Lmax', 1024);
-% [~, ~, ~, S, R] = order_parameters(result.Q);
-% plot(ax(1), invPe, S, 'g--', 'LineWidth', 1.5)
-% plot(ax(2), invPe, R,'g--','LineWidth',1.5)
 
 labelAx = axes(gcf, ...
     'Position', [0 0 1 1], ...

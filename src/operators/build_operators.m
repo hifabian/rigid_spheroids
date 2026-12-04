@@ -38,10 +38,10 @@ function ops = build_operators(Lmax, varargin)
         if verbose
             disp('> FILE FOUND: Reading matrices from file (2048)');
         end
-        ops = load("data/matrices_"+2048+".mat");
+        ops = load("data/ops_"+2048+".mat");
         N = idx(Lmax, Lmax, Lmax);
         ops.Lmax = Lmax;
-        ops.L2 = ops.L2(1:N,1:N);
+        ops.L2 = ops.L2(1:N);
         for k = 1:3, ops.iL{k} = ops.iL{k}(1:N,1:N); end
         for mu = -2:2, ops.S{mu+3} = ops.S{mu+3}(1:N,1:N); end
         return;

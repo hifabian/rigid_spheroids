@@ -1,85 +1,140 @@
-function result = fp_unsteady(init, T, Du, varargin)
-% Solve transient Fokker-Planck equation for rod suspensions.
+function result = fp_unsteady(Du, res0, t, varargin)
+%% Transient Fokker-Planck solver for rod suspensions.
+%
+% TODO: observables as an input (automatic, using psi_full)
+%
+% Lmax is, by default, taken from `res0.psi`, which may be too small if
+% chosen adaptively for a weak flow. Either fix `Lmax` with `Ladaptive,
+% false` in `fp_steady()` or set `Lmin`. The latter uses zero paddings.
+%
 %
 % Input:
-%   psi0:  Initial state struct from fp_init(...)
-%   T:     Final time (by convention: t0 = 0)
-%   Du:    Velocity gradient (constant or function of time)
+%   Du:     Velocity gradient (Du(i,j) = du_j/dx_i), 2x2 (xz) or 3x3,
+%           either constant or function of time
+%   res0:   Initial state from fp_steady(..., 'psi', true, 'rates', 1)
+%   t:      Output times
 %
-%   dt        (default=T/100):      Time step of transient solution
-%   verbose   (default=false):      Verbose output
-%   store     (default=true):       Store matrix if not already
+%   'RelTol' (1e-6), 'AbsTol' (1e-10): ode15s tolerances
+%   'Lout'   ([]):              Return only l <= Lout (e.g. 2 for Q, 4 for stress)
+%   'Lmin'   ([]):              Mininum Lmax, using zero paddings on input
+%   'psi'    (default false):   Return the coefficient vectors
 %
 % Output:
-%   result.t:        Time grid
-%   result.Du:       Transient velocity gradient
-%   result.Du0:      Input velocity gradient
-%   result.Dr:       Input diffusion rates for all rods
-%   result.bv:       Input Bretherton parameters for all rods
-%   result.q:        Input quadrature nodes / rod lengths
-%   result.w:        Input quadrature weights /
-%                    polydisperisty probability density function
-%
-%   result.Q:        Mean order parameter tensor for all times
+%   result.t        n_times x 1             times (column)
+%   result.Q        n_times x 6             weighted average of Q
+%   result.Qrod     n_times x n_rods x 6    per rod
+%   result.Du       n_times x n x n         where n = 2 or 3
+%   result.L        1 x n_rods              Lused per solve
+%   result.psi      1 x n_rods cell         (only if 'psi', true)
+%   result.input    Du, tspan, RelTol, AbsTol, Lout, L
+%   ....initial     res0.input
 
     parser = inputParser;
-    addParameter(parser,        'dt', T/100);
-    addParameter(parser,   'verbose', false);
-    addParameter(parser,     'store', true);
+    addParameter(parser,  'RelTol', 1e-6);
+    addParameter(parser,  'AbsTol', 1e-10);
+    addParameter(parser,    'Lout', []);
+    addParameter(parser,    'Lmin', []);
+    addParameter(parser,     'psi', false);
+    addParameter(parser, 'verbose', false);
 
     parse(parser, varargin{:});
+    opt = parser.Results;
 
-    dt      = parser.Results.dt;
-    verbose = parser.Results.verbose;
-    store   = parser.Results.store;
-
-    if isnumeric(T) && isscalar(T)
-        result.t = 0:dt:T;
-    else
-        result.t = T;
+    % Input validation (assert)
+    assert(numel(t) >= 3 && all(diff(t) > 0), 'fp_unsteady:t', ...
+        ['t must contain at least 3 increasing output times, so that ' ...
+         'all rods share them.']);
+    assert(isfield(res0, 'psi') && ~isempty(res0.psi), 'fp_unsteady:res0', ...
+        'res0 has no coefficients: call fp_steady(..., ''psi'', true).');
+    assert(size(res0.psi, 1) == 1, 'fp_unsteady:res0', ...
+        'res0 must come from a single rate (got %d).', size(res0.psi, 1));
+    if ~isempty(opt.Lmin)
+        assert(mod(opt.Lmin, 2) == 0 && opt.Lmin >= 0, 'fp_unsteady:Lmin', ...
+            'Lmin must be even and non-negative.');
+    end
+    if ~isempty(opt.Lout)
+        assert(mod(opt.Lout, 2) == 0 && opt.Lout >= 0, 'fp_unsteady:Lout', ...
+            'Lout must be even and non-negative.');
     end
 
-    result.Du0 = init.Du0;
-    result.Dr = init.Dr;
-    result.bv = init.bv;
-    result.q = init.q;
-    result.w = init.w;
+    Dr = res0.input.Dr(:).';
+    beta = res0.input.beta(:).';
+    nrod = numel(Dr);
+    w = res0.input.quad(:);
 
-    if isnumeric(Du) && ismatrix(Du)
-        result.Du = Du;
-    else
-        result.Du = zeros(1, 3, 3);
-        for i = 1:length(result.t)
-            result.Du(i,:,:) = Du(result.t(i));
+    % Initial states
+    psi0 = res0.psi(1, :);
+    L = zeros(1, nrod);
+    for j = 1:nrod
+        n0 = numel(psi0{j});
+        Lmax0 = lmdx(n0);
+        L(j) = Lmax0;
+        if ~isempty(opt.Lmin) && opt.Lmin > Lmax0
+            L(j) = opt.Lmin;
+            psi0{j} = [psi0{j}(:); zeros(idx(L(j), L(j), L(j)) - n0, 1)];
         end
     end
 
-    if ~iscell(init.psi0)
-        init.psi0 = {init.psi0};
+    % Operators
+    ops = build_operators(max(L));
+    flow = FlowInterface(Du, ops);
+
+    % Solve
+    nt = numel(t);
+    Qrod = zeros(nt, nrod, 6);
+    if opt.psi, psi_all = cell(1, nrod); end
+    for j = 1:nrod
+        % l needed: 2 for Q, Lout (or everything) for returned psi
+        if opt.psi && isempty(opt.Lout)
+            lout = L(j);
+        elseif opt.psi
+            lout = min(max(opt.Lout, 2), L(j));
+        else
+            lout = min(2, L(j));
+        end
+
+        try
+            [~, psi] = solve_unsteady(flow, Dr(j), beta(j), psi0{j}, t, ...
+                'RelTol', opt.RelTol, 'AbsTol', opt.AbsTol, 'lout', lout);
+        catch err
+            error(err.identifier, 'Rod %d of %d: %s', j, nrod, err.message);
+        end
+
+        for k = 1:nt
+            Qrod(k, j, :) = order_matrix(psi(k, :).');
+        end
+
+        if opt.psi
+            if ~isempty(opt.Lout) && opt.Lout < lout
+                psi = psi(:, 1:idx(opt.Lout, opt.Lout, opt.Lout));
+            end
+            psi_all{j} = psi;
+        end
+        if opt.verbose
+            fprintf('rod %d/%d: L = %d, Dr = %g, beta = %g\n', ...
+                j, nrod, L(j), Dr(j), beta(j));
+        end
     end
 
-    % Pre-compute matrices
-    [L2, Gxz, iLy, Gyz, iLx] = build_matrix(init.Lmax, ...
-        'verbose', verbose, 'store', store);
-
-    %Q = zeros(length(result.fv), length(result.t), 6);
-    for j = 1:length(result.w)
-        N = length(init.psi0{j});
-        [f, Fjac] = assemble_unsteady(Du, result.Dr(j), result.bv(j), ...
-            L2(1:N,1:N), Gxz(1:N,1:N), iLy(1:N,1:N), ...
-                         Gyz(1:N,1:N), iLx(1:N,1:N));
-
-        opts = odeset('Jacobian', Fjac);
-        [~, psiTj] = ode15s(f, result.t, init.psi0{j}, opts);
-        Q(j,:,:) = order_matrix(psiTj);
-    end
-
-    % Averaging using linearity of Q calculation 
-    % (changing integral order) since Q = A_i*psi_{2,i}+B
-    if length(result.w) > 1
-        result.Q = squeeze(pagemtimes(result.w',Q));  % Polydisperse
+    % Output
+    if isnumeric(Du)
+        Dut = repmat(reshape(Du, [1 size(Du)]), nt, 1, 1);
     else
-        result.Q = squeeze(Q);  % Monodisperse
+        n = size(Du(t(1)), 1);
+        Dut = zeros(nt, n, n);
+        for k = 1:nt
+            Dut(k, :, :) = Du(t(k));
+        end
     end
 
+    result = struct();
+    result.t = t;
+    result.Q = reshape(sum(Qrod .* reshape(w, 1, nrod), 2), nt, 6);
+    result.Qrod = Qrod;
+    result.Du = Dut;
+    result.L = L;
+    if opt.psi, result.psi = psi_all; end
+    result.input = struct('Du', {Du}, 't', t, 'RelTol', opt.RelTol, ...
+        'AbsTol', opt.AbsTol, 'Lout', opt.Lout, 'Lmin', opt.Lmin, 'L', L);
+    result.input.initial = res0.input;
 end
