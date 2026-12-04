@@ -36,24 +36,23 @@ function [psi, info] = solve_steady(flow, Dr, beta, varargin)
         'solve_steady:Lstart', 'Lstart must be even and >= 2.');
 
     ndof = @(L) nnz(flow.L2 <= L*(L+1));
-    nmax = ndof(opt.Lmax);
-    k = 1:nmax;
-    A = flow.jacobian(0, Dr, beta, nmax);
     b00 = 1/sqrt(4*pi);
-    l2 = find(flow.L2(k) == 6);  % l=2 terms
+    l2 = find(flow.L2 == 6);  % l=2 terms
+
+    level = @(L) solve_system(flow.jacobian(0, Dr, beta, ndof(L)), b00); 
  
     if ~opt.Ladaptive
         L = opt.Lmax;
-        b = solve_system(A, ndof(L), b00);
+        b = level(L);
         err = NaN; converged = true;
     else
         L = min(opt.Lstart, opt.Lmax);
-        b = solve_system(A, ndof(L), b00);
+        b = level(L);
         err = Inf; converged = false;
         while L < opt.Lmax
             L = min(2*L, opt.Lmax);
             bref = b;
-            b = solve_system(A, ndof(L), b00);
+            b = level(L);
             err = norm(b(l2)-bref(l2));
             if err <= max(norm(b(l2))*opt.threshold, 1e-14)
                 converged = true;
@@ -74,6 +73,6 @@ function [psi, info] = solve_steady(flow, Dr, beta, varargin)
 
 end
 
-function b = solve_system(A, n, b00)
-    b = [b00; -A(2:n,2:n) \ (A(2:n,1)*b00)];
+function b = solve_system(A, b00)
+    b = [b00; -A(2:end,2:end) \ (A(2:end,1)*b00)];
 end
