@@ -24,7 +24,7 @@ res_poly = cell(1, 2);
 res_poly{1} = load(dataPath ...
     +"shear_poly_Lognormal_unsteady_4.809e-07_1.00_"+num2str(Pe, '%.2f')).result;
 res_poly{2} = load(dataPath ...
-    +"shear_poly_Lognormal_unsteady_4.809e-07_1.00_"+num2str(Pe, '%.2f')+"-2").result;
+    +"shear_poly_Normal_unsteady_4.809e-07_1.00_"+num2str(Pe, '%.2f')).result;
 
 
 Dr_mean = res_mono.input.initial.Dr;
