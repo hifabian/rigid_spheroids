@@ -1,4 +1,5 @@
 classdef TestOrderMatrix < matlab.unittest.TestCase
+% Tests for order_matrix.m
     methods (Test)
         function testIsotropic(tc)
             % Isotropic: only b_00 nonzero -> Q = (1/3)*I, off-diag = 0

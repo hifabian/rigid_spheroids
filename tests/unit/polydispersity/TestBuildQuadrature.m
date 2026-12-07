@@ -1,4 +1,5 @@
 classdef TestBuildQuadrature < matlab.unittest.TestCase
+% Tests for build_quadrature.m
     properties
         % Common test parameters
         kGamma = 3.5;

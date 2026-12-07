@@ -1,6 +1,7 @@
 classdef TestAngularMomentum < matlab.unittest.TestCase
-% Tests for angular_momentum.m. The algebraic identities below hold
-% exactly at any truncation, since all i*L_k are block-diagonal in l.
+% Tests for angular_momentum.m
+% The algebraic identities below hold exactly at any truncation, since 
+% all i*L_k are block-diagonal in l.
     properties
         Lmax = 24;
         L2; iLx; iLy; iLz;

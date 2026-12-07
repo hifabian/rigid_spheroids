@@ -1,4 +1,5 @@
 classdef TestOrderParameters < matlab.unittest.TestCase
+% Tests for order_parameters.m
     methods (Test)
         function testIsotropicGivesZeroOrderParameters(tc)
             Q = [0, 0, 0, 0, 0, 0];

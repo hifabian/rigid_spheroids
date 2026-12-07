@@ -1,5 +1,6 @@
 classdef TestStrainOperators < matlab.unittest.TestCase
-% Tests for strain_operators.m. S{m+3} = S^{(2,m)}, m = -2..2.
+% Tests for strain_operators.m
+% S{m+3} = S^{(2,m)}, m = -2..2.
     properties
         Lmax = 24;
         S; iL; lam; lv; mv;

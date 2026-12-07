@@ -1,4 +1,5 @@
 classdef TestIdx < matlab.unittest.TestCase
+% Tests for idx.m and lmdx.m
     methods (Test)
         function testFirstBlock(tc)
             % (0,0) -> 1
