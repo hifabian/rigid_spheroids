@@ -9,7 +9,8 @@ classdef TestSolveSteady < matlab.unittest.TestCase
 
     methods (TestClassSetup)
         function buildOps(tc)
-            tc.ops = build_operators(tc.Lmax, 'store', false);
+            tc.ops = build_operators(tc.Lmax, 'store', false, ...
+                                     'alwaysread', false);
             tc.N = idx(tc.Lmax, tc.Lmax, tc.Lmax);
         end
     end
@@ -103,7 +104,7 @@ classdef TestSolveSteady < matlab.unittest.TestCase
             Ls = 12;
             p = solve_steady(FlowInterface(tc.Du3, tc.ops), 1, tc.beta, ...
                 'Lmax', Ls);
-            ops_s = build_operators(Ls, 'store', false);
+            ops_s = build_operators(Ls, 'store',false,'alwaysread',false);
             ps = solve_steady(FlowInterface(tc.Du3, ops_s), 1, tc.beta);
             tc.verifyEqual(p, ps, 'AbsTol', 1e-13);
         end

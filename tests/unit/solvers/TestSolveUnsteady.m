@@ -17,7 +17,8 @@ classdef TestSolveUnsteady < matlab.unittest.TestCase
 
     methods (TestClassSetup)
         function buildOps(tc)
-            tc.ops = build_operators(tc.Lmax, 'store', false);
+            tc.ops = build_operators(tc.Lmax, 'store', false, ...
+                                     'alwaysread', false);
             tc.N = idx(tc.Lmax, tc.Lmax, tc.Lmax);
         end
     end
