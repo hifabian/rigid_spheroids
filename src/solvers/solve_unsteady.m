@@ -1,8 +1,8 @@
 function [t, psi] = solve_unsteady(flow, Dr, beta, psi0, tspan, varargin)
 %% Solve single unsteady Fokker-Planck equation:
 %
-%       db/dt = ( -Dr*L^2 - W + beta*SE ) b,   
-%       b(t=t0) = b(t0), b_{0,0} = 1 / sqrt(4 pi)
+%   db/dt = ( -Dr*L^2 - W + beta*SE ) b,   
+%   b(t=t0) = b(t0), b_{0,0} = 1 / sqrt(4 pi)
 %
 % Input
 %   flow:   FlowInterface object (transient flow)
@@ -10,12 +10,13 @@ function [t, psi] = solve_unsteady(flow, Dr, beta, psi0, tspan, varargin)
 %   beta:   Bretherton parameter
 %   psi0:   Initial state in spectral space
 %   tspan:  Output times (or [t0 tf] for all solver steps)
+%
 %   'RelTol' (1e-6), 'AbsTol' (1e-10): ode15s tolerances
 %   'Lout'   ([]):  return only l <= Lout (e.g. 2 for Q, 4 for stress)
 %
 % Output
-%   t:      Times (column)
-%   psi:    numel(t) x idx(L0,L0,L0) full-basis coefficients (or up to Lout)
+%   t:                               times (column)
+%   psi:  numel(t) x idx(L0,L0,L0)  full-basis coefficients (or up to Lout)
 
     parser = inputParser;
     addParameter(parser, 'RelTol', 1e-6);

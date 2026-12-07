@@ -1,11 +1,9 @@
 function Q = order_matrix(psi)
-% Creates order matrix as a vector
+% Create order matrix as a vector.
 %
-% Input
-%   psi:    Spectral coefficients
-%
-% Output
-%   Q:      order matrix as (...)-6 matrix for [qx2, qy2, qz2, qxqy, qyqz, qzqx]
+% Input, psi: Spectral coefficients (vector or ... x idx(Lmax,Lmax,Lmax))
+% Output, Q:  ... x 6  Order matrix [qx2, qy2, qz2, qxqy, qyqz, qzqx]
+
     if isvector(psi)
         Lmax = lmdx(length(psi));
         b20 = psi(idx(2,0,Lmax));

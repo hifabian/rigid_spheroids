@@ -1,8 +1,10 @@
 function [L2, iL] = angular_momentum(Lmax)
 % Build angular momentum operators
+%
 %   L2 = |L|^2
 %   iL = {iLx, iLy, iLz}
-% Note that L2 is built as a vector instead. Use '.*' for it.
+%
+% Note that L2 is built as a vector instead. Use '.*' for multiplication.
 %
 % Input
 %   Lmax: Maximum L for spectral basis (always all m >= 0 values)

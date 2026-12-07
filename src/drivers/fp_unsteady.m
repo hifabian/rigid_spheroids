@@ -7,27 +7,26 @@ function result = fp_unsteady(Du, res0, t, varargin)
 % chosen adaptively for a weak flow. Either fix `Lmax` with `Ladaptive,
 % false` in `fp_steady()` or set `Lmin`. The latter uses zero paddings.
 %
-%
-% Input:
+% Input
 %   Du:     Velocity gradient (Du(i,j) = du_j/dx_i), 2x2 (xz) or 3x3,
 %           either constant or function of time
 %   res0:   Initial state from fp_steady(..., 'psi', true, 'rates', 1)
 %   t:      Output times
 %
 %   'RelTol' (1e-6), 'AbsTol' (1e-10): ode15s tolerances
-%   'Lout'   ([]):              Return only l <= Lout (e.g. 2 for Q, 4 for stress)
-%   'Lmin'   ([]):              Mininum Lmax, using zero paddings on input
-%   'psi'    (default false):   Return the coefficient vectors
+%   'Lout'   ([]):            Return only l <= Lout (e.g. 2 for Q, 4 for stress)
+%   'Lmin'   ([]):            Mininum Lmax, using zero paddings on input
+%   'psi'    (default false): Return the coefficient vectors
 %
-% Output:
-%   result.t        n_times x 1             times (column)
-%   result.Q        n_times x 6             weighted average of Q
-%   result.Qrod     n_times x n_rods x 6    per rod
-%   result.Du       n_times x n x n         where n = 2 or 3
-%   result.L        1 x n_rods              Lused per solve
-%   result.psi      1 x n_rods cell         (only if 'psi', true)
-%   result.input    Du, tspan, RelTol, AbsTol, Lout, L
-%   ....initial     res0.input
+% Output
+%   result.t:        n_times x 1             times (column)
+%   result.Q:        n_times x 6             weighted average of Q
+%   result.Qrod:     n_times x n_rods x 6    per rod
+%   result.Du:       n_times x n x n         where n = 2 or 3
+%   result.L:        1 x n_rods              Lused per solve
+%   result.psi:      1 x n_rods cell         (only if 'psi', true)
+%   result.input:    Du, tspan, RelTol, AbsTol, Lout, L
+%   <...>.initial:   res0.input
 
     parser = inputParser;
     addParameter(parser,  'RelTol', 1e-6);
@@ -42,8 +41,7 @@ function result = fp_unsteady(Du, res0, t, varargin)
 
     % Input validation (assert)
     assert(numel(t) >= 3 && all(diff(t) > 0), 'fp_unsteady:t', ...
-        ['t must contain at least 3 increasing output times, so that ' ...
-         'all rods share them.']);
+        ['t must contain at least 3 increasing output times.']);
     assert(isfield(res0, 'psi') && ~isempty(res0.psi), 'fp_unsteady:res0', ...
         'res0 has no coefficients: call fp_steady(..., ''psi'', true).');
     assert(size(res0.psi, 1) == 1, 'fp_unsteady:res0', ...
@@ -60,7 +58,7 @@ function result = fp_unsteady(Du, res0, t, varargin)
     Dr = res0.input.Dr(:).';
     beta = res0.input.beta(:).';
     nrod = numel(Dr);
-    w = res0.input.quad(:);
+    w = res0.input.weights(:);
 
     % Initial states
     psi0 = res0.psi(1, :);
@@ -84,7 +82,7 @@ function result = fp_unsteady(Du, res0, t, varargin)
     Qrod = zeros(nt, nrod, 6);
     if opt.psi, psi_all = cell(1, nrod); end
     for j = 1:nrod
-        % l needed: 2 for Q, Lout (or everything) for returned psi
+        % L needed: 2 for Q, Lout (or everything) for returned psi
         if opt.psi && isempty(opt.Lout)
             lout = L(j);
         elseif opt.psi

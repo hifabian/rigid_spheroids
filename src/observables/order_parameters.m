@@ -1,18 +1,17 @@
 function [Sy, Sz, Sx, S, R, ExtChi, ExtTheta] = order_parameters(Q)
-% Sy:       Projected order parameter in xz
-% Sz:       Projected order parameter in xy
-% Sx:       Projected order parameter in yz
-% S:        Order parameter defined as l1-l3 (with eigenvalues l1>=l2>=l3)
-%               (nematic orderinging)
-% R:        Order parameter defined as l2-l3 
-%               (biaxiality)
-% ExtChi:   Azumithal angle of largest eigenvector
-% ExtTheta: Polar angle of largest eigenvector
+% Compute order parameters and related quantities.
 %
-% Disclaimer: Much of this was written with help of Claude, though from my
-% testing it appears correct. It does mainly some weird cos-arcos trick to
-% avoid third roots, which could be numerically unstable.
-
+% Input
+%   Q:  ... x 6     Order matrix
+% Output
+%   Sy:       Projected order parameter in xz
+%   Sz:       Projected order parameter in xy
+%   Sx:       Projected order parameter in yz
+%   S:        Order parameter defined as l1-l3 (nematic orderinging)
+%   R:        Order parameter defined as l2-l3 (biaxiality)     
+%   ExtChi:   Azumithal angle of largest eigenvector
+%   ExtTheta: Polar angle of largest eigenvector
+% (with eigenvalues l1>=l2>=l3)
 
     ibuf = repmat({':'}, 1, numel(size(Q))-1); % python >>> matlab
     Q1 = Q(ibuf{:},1); Q2 = Q(ibuf{:},2); Q3 = Q(ibuf{:},3);

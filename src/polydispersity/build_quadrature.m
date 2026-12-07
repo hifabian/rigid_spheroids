@@ -11,8 +11,9 @@ function [q, w, mass] = build_quadrature(mode, varargin)
 %       Use bounded instead with large enough lmax-value
 %
 % Output:
-%   q:  Quadrature nodes
-%   w:  Quadrature weights
+%   q:      Quadrature nodes
+%   w:      Quadrature weights (normalized to 1)
+%   mass:   Mass captured by quadrature rule
 
     switch lower(mode)
     

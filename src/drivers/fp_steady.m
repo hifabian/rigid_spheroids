@@ -1,41 +1,40 @@
 function result = fp_steady(Du0, Dr, beta, varargin)
 %% Steady Fokker-Planck solver for rod suspensions.
 %
-% Du = rate * Du0, for one or several rates.
+%   result = fp_steady(Du0, Dr, beta)                     monodisperse
+%   result = fp_steady(Du0, Dr, beta, 'weights', weights) polydisperse
+%   result = fp_steady(..., 'rates', rates)               rate sweep
+%   result = fp_steady(..., 'psi', true)                  for initial state
 %
-%   result = fp_steady(Du0, Dr, beta)                   monodisperse
-%   result = fp_steady(Du0, Dr, beta, 'quad', quad)     polydisperse
-%   result = fp_steady(..., 'rates', rates)             rate sweep
-%
-% For order matrix Q, we use Q = [qx2, qy2, qz2, qxqy, qyqz, qzqx]
+% For one or several rates, `Du = rate * Du0`.
+% Order matrix Q is stored as `Q = [qx2, qy2, qz2, qxqy, qyqz, qzqx]`.
 %
 % Input
 %   Du0:    Velocity gradient (Du(i,j) = du_j/dx_i), 2x2 (xz) or 3x3
 %   Dr:     Rotational diffusion coefficient(s), scalar or one per node
 %   beta:   Bretherton parameter(s), scalar or one per node
 %
-%   'quad'      (required if numel(Dr) > 1): quadrature rule with weights
-%               quad.w (one per node, sum 1); stored in the result
-%   'rates'     (default 1):        Multipliers of Du0, rate_i >= 0
+%   'weights'   (required if numel(Dr) > 1): quadrature weights (sum 1)
+%   'rates'     (default 1):        Multipliers of Du0
 %   'psi'       (default false):    Return the coefficient vectors
 %   'Lmax'      (default 2048):     Set smaller if not adaptive
-%   'Ladaptive' (default true),     ...
+%   'Ladaptive' (default true),     Passed on to solve_steady
 %   'Lstart'    (default 16),       ...
-%   'threshold' (default 1e-6):     Passed on to solve_steady
+%   'threshold' (default 1e-6):     ...
 %   'store'     (default true):     Passed on to build_operators 
 %   'verbose'   (default false)
 %
 % Output
-%   result.Q          n_rates x 6           weighted average of Q
-%   result.Qrod       n_rates x n_rods x 6  per rod
-%   result.Pe         n_rates x n_rods      rate_i / Dr_j
-%   result.L          n_rates x n_rods      Lused per solve
-%   result.converged  n_rates x n_rods
-%   result.psi        n_rates x n_rods cell (only if 'psi', true)
-%   result.input      Du0, Dr, beta, rates, quad
+%   result.Q:          n_rates x 6           weighted average of Q
+%   result.Qrod:       n_rates x n_rods x 6  per rod
+%   result.Pe:         n_rates x n_rods      rate_i / Dr_j
+%   result.L:          n_rates x n_rods      Lused per solve
+%   result.converged:  n_rates x n_rods
+%   result.psi:        n_rates x n_rods cell (only if 'psi', true)
+%   result.input:      Du0, Dr, beta, rates, weights
 
     parser = inputParser;
-    addParameter(parser,      'quad', []);
+    addParameter(parser,   'weights', []);
     addParameter(parser,     'rates', 1);
     addParameter(parser,       'psi', false);
     addParameter(parser,      'Lmax', 2048);
@@ -57,20 +56,20 @@ function result = fp_steady(Du0, Dr, beta, varargin)
     if isscalar(beta), beta = repmat(beta, 1, nrod); end
     assert(numel(beta) == nrod, 'fp_steady:beta', ...
         'beta must be scalar or have one entry per node (%d).', nrod);
-    if isempty(opt.quad)
-        assert(nrod == 1, 'fp_steady:quad', ...
-            'A quadrature rule is required for %d nodes.', nrod);
+    if isempty(opt.weights)
+        assert(nrod == 1, 'fp_steady:weights', ...
+            'Quadrature weights are required for %d nodes.', nrod);
         w = 1;
     else
-        w = opt.quad;
-        assert(numel(w) == nrod, 'fp_steady:quad', ...
-            'quad.w has %d weights for %d nodes.', numel(w), nrod);
-        assert(abs(sum(w) - 1) < 1e-10, 'fp_steady:quad', ...
+        w = opt.weights;
+        assert(numel(w) == nrod, 'fp_steady:weights', ...
+            'weights has %d weights for %d nodes.', numel(w), nrod);
+        assert(abs(sum(w) - 1) < 1e-10, 'fp_steady:weights', ...
             'Quadrature weights must sum to 1 (sum = %g).', sum(w));
     end
     rates = opt.rates(:).';
-    assert(all(rates >= 0 & isfinite(rates)), 'fp_steady:rates', ...
-        'rates must be non-negative and finite.');
+    assert(all(isfinite(rates)), 'fp_steady:rates', ...
+        'rates must be finite.');
 
     % Operators
     ops = build_operators(opt.Lmax, ...
@@ -115,6 +114,6 @@ function result = fp_steady(Du0, Dr, beta, varargin)
     result.converged = conv;
     if opt.psi, result.psi = psi_all; end
     result.input = struct('Du0', Du0, 'Dr', Dr, 'beta', beta, ...
-                          'rates', rates, 'quad', w);
+                          'rates', rates, 'weights', w);
 end
 

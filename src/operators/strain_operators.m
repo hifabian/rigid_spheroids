@@ -1,8 +1,12 @@
 function S = strain_operators(Lmax, iL)
 % Build strain operators
+%
 %   S^{(2,m)} = 1/2(lambda_a-lambda_b+6) T^({2,m})
+%
 % using
+%
 %   T^({2,m})_{a,b} = <Y_a, Y_{2,m} Y_b>
+%
 % which is the integral with the multiplication operator M_{Y_{2,m}}.
 %
 % Note that Y_{2,m} can be generated from Y_{2,m'} using rotations,

@@ -4,8 +4,10 @@ classdef FlowInterface
 %
 % The discretized Fokker-Planck equation is
 %
-%   db/dt = -Dr*diag(L2) b - W(t) b + beta*SE(t) b
+%   db/dt = rhs(t, b) = -Dr*diag(L2) b - W(t) b + beta*SE(t) b
+%
 % where
+%
 %   W(t)  = w(t) . iL = wx(t) iLx + wy(t) iLy + wz(t) iLz
 %   SE(t) = sum_{m=-2...2} d_{2,m}(t) S^{(2,m)}
 %   w(t)  = 1/2 curl(u)
@@ -28,6 +30,10 @@ classdef FlowInterface
 
     methods
         function obj = FlowInterface(Du, ops)
+            % Input
+            %   Du:  Velocity gradient (Du(i,j) = du_j/dx_i), 2x2 (xz) or
+            %        3x3, either constant or function of time
+            %   ops: Operator collection
             obj.Lmax = ops.Lmax;
             obj.isConstant = isnumeric(Du);
             if obj.isConstant
@@ -52,6 +58,13 @@ classdef FlowInterface
         end
 
         function A = jacobian(obj, t, Dr, beta, n)
+            % Input
+            %   t:      Time point
+            %   Dr:     Rotational diffusion rate (L2 pre-factor)
+            %   beta:   Bretherton parameter
+            %   n (optional):   Subsystem size, else total
+            % Output
+            %   A   n x n   Jacobian of system (sparse matrix)
             if nargin < 5, n = numel(obj.L2); end
             k = 1:n;
             if obj.isConstant
@@ -65,6 +78,13 @@ classdef FlowInterface
         end
 
         function y = apply(obj, t, x, Dr, beta)
+            % Input
+            %   t:      Time point
+            %   x:      Input vector
+            %   Dr:     Rotational diffusion rate (L2 pre-factor)
+            %   beta:   Bretherton parameter
+            % Output
+            %   y   n_x   rhs(t, x)
             n = numel(x);
             k = 1:n;
             if obj.isConstant
@@ -79,6 +99,8 @@ classdef FlowInterface
         end
 
         function obj = truncate(obj, L)
+            % Input, L:     Subsytem size in terms of l
+            % Output, obj:  FlowInterface for Lmax=L
             assert(mod(L, 2) == 0 && L >= 2 && L <= obj.Lmax, ...
                 'FlowInterface:truncate', 'L must be even and <= %d.', obj.Lmax);
             k = 1:nnz(obj.L2 <= L*(L+1));

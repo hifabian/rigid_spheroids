@@ -1,5 +1,5 @@
 function [w, d, planar] = flow_coefficients(Du)
-% Flow coefficients w = curl(u)/2 and d from strain rate.
+% Flow coefficients 'w = curl(u)/2' and 'd' from strain rate.
 % Uses Du(i,j) = du_j/dx_i convention, with either 2x2 (xz) or 3x3 input.
     [n, m] = size(Du);
     assert(n == m && (n==2||n==3), 'flow_coefficients:size', ...

@@ -1,5 +1,6 @@
 function ops = build_operators(Lmax, varargin)
 % Build matrix representations of operators:
+%
 %   L2 = |L|^2                      : negative Laplacian operator
 %   iLk, k \in {x, y, z}            : angular momentum operators
 %   S = {S^{(2,m)}, m = -2, ..., 2} : strain operators
@@ -7,9 +8,9 @@ function ops = build_operators(Lmax, varargin)
 % Input
 %   Lmax:   Maximum L for spectral basis (always all m >= 0 values)
 %
-%   verbose (default=false):        Verbose output
-%   store (default=true):           Store matrices
-%   alwaysread (default=true):     Always read matrix if available
+%   verbose    (default=false):     Verbose output
+%   store      (default=true):      Store matrices
+%   alwaysread (default=true):      Always read matrix if available
 %
 % Output
 %   ops.Lmax:   Maximum L for spectral basis

@@ -1,7 +1,8 @@
 function [psi, info] = solve_steady(flow, Dr, beta, varargin)
 %% Solve single steady Fokker-Planck equation:
 %
-%       0 = ( -Dr*L^2 - W + beta*SE ) b,   b_{0,0} = 1 / sqrt(4 pi)
+%   0 = ( -Dr*L^2 - W + beta*SE ) b,
+%   b_{0,0} = 1 / sqrt(4 pi)
 %
 % Input
 %   flow:   FlowInterface object (constant flow)
@@ -15,9 +16,10 @@ function [psi, info] = solve_steady(flow, Dr, beta, varargin)
 %   'threshold' (default 1e-6):         Relative change of l=2 coefficients
 %
 % Output
-%   psi:    Full-basis coefficients, length idx(Lused, Lused, Lused)
-%   info:   Struct with fields Lused, err (last relative change; NaN if
-%           not adaptive), converged
+%   psi:  idx(Lused, Lused, Lused)  Full-basis coefficients 
+%   info.Lused:         Used Lmax in adaptive
+%   info.err:           Last relative change; NaN if not adaptive
+%   info.converged:     True if below threshold in adaptive
 
     parser = inputParser;
     addParameter(parser, 'Lmax', flow.Lmax);
