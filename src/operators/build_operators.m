@@ -26,7 +26,7 @@ function ops = build_operators(Lmax, varargin)
     store = parser.Results.store;
     alwaysread = parser.Results.alwaysread;
 
-    if isfile("data/ops_"+Lmax+".mat")
+    if alwaysread && isfile("data/ops_"+Lmax+".mat")
         if verbose
             disp('> FILE FOUND: Reading matrices from file');
         end
