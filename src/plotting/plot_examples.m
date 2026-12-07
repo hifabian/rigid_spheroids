@@ -107,16 +107,16 @@ print(fig, outputPath + "example_quasi-planar.pdf", '-dpdf', '-painters');
 
 
 %% ---------------------------------------------------------------- helpers
-function idx = nonnegBeta(beta)
+function i = nonnegBeta(beta)
 % Indices of beta >= 0, ordered from largest to smallest beta.
-idx = find(beta >= 0);
-[~, o] = sort(beta(idx), 'descend');
-idx = idx(o);
+i = find(beta >= 0);
+[~, o] = sort(beta(i), 'descend');
+i = i(o);
 end
 
-function plotBranch(ax, Pe, beta, idx, getY, colorOf, lw, useSign)
-% Plot one curve per entry of idx. getY(i) returns the data for beta(i).
-for i = idx(:).'
+function plotBranch(ax, Pe, beta, ii, getY, colorOf, lw, useSign)
+% Plot one curve per entry of ii. getY(i) returns the data for beta(i).
+for i = ii(:).'
     b = beta(i);
     if b == 0
         lbl = '$\beta_r = 0.0$';

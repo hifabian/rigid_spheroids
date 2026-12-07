@@ -61,9 +61,9 @@ end
 function [q, w] = gamma_quadrature(k, theta, n)
 % Generalized Gauss-Laguerre quadrature for X ~ Gamma(k, theta).
     alpha = k - 1;
-    idx = (1:n-1)';
+    i = (1:n-1)';
     a = 2*(0:n-1)' + alpha + 1; 
-    b = sqrt(idx .* (idx + alpha));
+    b = sqrt(i .* (i + alpha));
     J = diag(a) + diag(b,1) + diag(b,-1); % Jacobi matrix
     
     [V, D] = eig(J);
@@ -82,8 +82,8 @@ function [q, w] = lognormal_quadrature(mu, sigma, n)
 % NOTE: Gauss-Hermite quadrature is for a normal distribution, so slowed
 %       convergence relatively speaking (no exact interpolation for 
 %       polynomials).
-    idx = (1:n-1)';
-    b = sqrt(idx/2);
+    i = (1:n-1)';
+    b = sqrt(i/2);
     J = diag(b,1) + diag(b,-1); % Jacobi matrix
     
     [V, D] = eig(J);
@@ -102,8 +102,8 @@ function [q, w] = legendre_quadrature(pdf, lmin, lmax, n)
 % NOTE: Exact integration over [lmin, lmax] but everything beyond is cut
 %       off.
 
-    idx = (1:n-1)';
-    b = idx ./ sqrt(4*idx.^2 - 1);
+    i = (1:n-1)';
+    b = i ./ sqrt(4*i.^2 - 1);
     J = diag(b,1) + diag(b,-1); % Jacobi matrix
     
     [V, D] = eig(J);
