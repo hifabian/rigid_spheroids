@@ -14,9 +14,11 @@ function result = fp_unsteady(Du, res0, t, varargin)
 %   t:      Output times
 %
 %   'RelTol' (1e-6), 'AbsTol' (1e-10): ode15s tolerances
-%   'Lout'   ([]):            Return only l <= Lout (e.g. 2 for Q, 4 for stress)
-%   'Lmin'   ([]):            Mininum Lmax, using zero paddings on input
-%   'psi'    (default false): Return the coefficient vectors
+%   'Lout'   ([]):              Return only l <= Lout (e.g. 2 for Q, 4 for stress)
+%   'Lmin'   ([]):              Mininum Lmax, using zero paddings on input
+%   'psi'    (default false):   Return the coefficient vectors
+%   'store'     (default true): Passed on to build_operators
+%   'verbose'   (default false)
 %
 % Output
 %   result.t:        n_times x 1             times (column)
@@ -34,6 +36,7 @@ function result = fp_unsteady(Du, res0, t, varargin)
     addParameter(parser,    'Lout', []);
     addParameter(parser,    'Lmin', []);
     addParameter(parser,     'psi', false);
+    addParameter(parser,   'store', true);
     addParameter(parser, 'verbose', false);
 
     parse(parser, varargin{:});
@@ -41,7 +44,7 @@ function result = fp_unsteady(Du, res0, t, varargin)
 
     % Input validation (assert)
     assert(numel(t) >= 3 && all(diff(t) > 0), 'fp_unsteady:t', ...
-        ['t must contain at least 3 increasing output times.']);
+        't must contain at least 3 increasing output times.');
     assert(isfield(res0, 'psi') && ~isempty(res0.psi), 'fp_unsteady:res0', ...
         'res0 has no coefficients: call fp_steady(..., ''psi'', true).');
     assert(size(res0.psi, 1) == 1, 'fp_unsteady:res0', ...
@@ -55,6 +58,7 @@ function result = fp_unsteady(Du, res0, t, varargin)
             'Lout must be even and non-negative.');
     end
 
+    t = t(:);
     Dr = res0.input.Dr(:).';
     beta = res0.input.beta(:).';
     nrod = numel(Dr);
@@ -74,7 +78,8 @@ function result = fp_unsteady(Du, res0, t, varargin)
     end
 
     % Operators
-    ops = build_operators(max(L));
+    ops = build_operators(max(L), ...
+        'store', opt.store, 'verbose', opt.verbose);
     flow = FlowInterface(Du, ops);
 
     % Solve

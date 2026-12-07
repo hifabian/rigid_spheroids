@@ -80,7 +80,7 @@ function result = fp_steady(Du0, Dr, beta, varargin)
 
     % Solve
     nrate = numel(rates);
-    [~, order] = sort(rates);
+    [~, order] = sort(abs(rates));
     Qrod = zeros(nrate, nrod, 6);
     Lused = zeros(nrate, nrod);
     conv = false(nrate, nrod);
