@@ -11,86 +11,79 @@ set(groot, 'defaultLegendInterpreter', 'latex');
 
 betaVal = 1.0;
 sr = 10.0;
+b00 = (4*pi)^0.5;
+
+
+labels = cell(7,1);
+Dus = cell(7,1);
+
+Dus{1} = [0,0,0; 0,0,0; 1,0,0]; % xz-shear
+labels{1} = "xz-shear (3D)";
+Dus{2} = [0,0,0; 1,0,0; 0,0,0]; % xy-shear
+labels{2} = "xy-shear (3D)";
+Dus{3} = [0,0,0; 0,0,0; 0,1,0]; % yz-shear
+labels{3} = "yz-shear (3D)";
+Dus{4} = [1,0,0;0,-1,0; 0,0,0]; % xy-extension
+labels{4} = "xy-planar (3D)";
+Dus{5} = [1,0,0; 0,0,0;0,0,-1]; % xz-extension
+labels{5} = "xz-planar (3D)";
+
+Dus{6} = [0,0;1,0]; % xz-shear
+labels{6} = "shear (2D)";
+Dus{7} = [1,0;0,-1]; % xz-extension
+labels{7} = "planar (2D)";
+
 
 LmaxList = [16, 32, 64, 128, 256, 512, 1024, 2048];
 nL = numel(LmaxList);
+nD = numel(Dus);
 
-t_xz = zeros(nL,1);
-t_yz = zeros(nL,1);
-ndof = zeros(nL,1);  % matrix size, often more meaningful than Lmax for scaling plots
-t_xzo = zeros(nL,1);
-t_mz = zeros(nL,1);
-ndofo = zeros(nL,1);  % matrix size, often more meaningful than Lmax for scaling plots
-ndofm = zeros(nL,1);  % matrix size, often more meaningful than Lmax for scaling plots
+ts = zeros(nD, nL,1);
+ndof = zeros(nD, nL,1);  % matrix size, often more meaningful than 
+                         % Lmax for scaling plots
 
 for k = 1:nL
     Lmax = LmaxList(k);
     fprintf('Lmax = %d (%d/%d)\n', Lmax, k, nL);
 
-    [L2, Gxz, iLy, Gyz, iLx] = build_matrix(Lmax, 'store', false);
+    ops = build_operators(Lmax, 'store', false);
 
-    % Lagrange multiplier constraint
-    c = sparse(1,1,(4*pi)^0.5, size(L2,1), 1);
-    b = zeros(size(L2,1)+1,1);
-    b(1) = 1;
+    for i = 1:nD
+        flow = FlowInterface(Dus{i}, ops);
+        A = flow.jacobian(0, 1.0/sr, betaVal);
+    
+        x = A(2:end,1)*b00;
+        A = A(2:end,2:end);
+        f = @() A \ x;
+        ts(i,k) = timeit(f);
+        ndof(i,k) = nnz(A);
 
-    % --- xz-shear ---
-    A = [0, c';
-         c, -L2 - sr*(betaVal*Gxz + 0.5*(1-betaVal)*iLy)];
-    f = @() A \ b;
-    t_xz(k) = timeit(f);
-    ndof(k) = nnz(A);
-
-    % --- yz-shear ---
-    A = [0, c';
-         c, -L2 - sr*(betaVal*Gyz - 0.5*(1-betaVal)*iLx)];
-    f = @() A \ b;
-    t_yz(k) = timeit(f);
-
-
-    % --- mz-shear ---
-    A = [0, c';
-         c, -L2 ...
-         - sr*(betaVal*Gxz + 0.5*(1-betaVal)*iLy) ...
-         - 0*(betaVal*Gyz - 0.5*(1-betaVal)*iLx)];
-    A= sparse(A);
-    f = @() A \ b;
-    t_mz(k) = timeit(f);
-    ndofm(k) = nnz(A);
-
-    [L2, G, iLy, W] = build_matrix_old(Lmax, 'store', false);
-    c = sparse(1,1,(4*pi)^0.5, size(L2,1), 1);
-    b = zeros(size(L2,1)+1,1);
-    b(1) = 1;
-    % --- xz-shear ---
-    A = [0, c';
-         c, -L2 - sr*(betaVal*G + 0.5*(1-betaVal)*iLy)];
-    f = @() A \ b;
-    t_xzo(k) = timeit(f);
-    ndofo(k) = nnz(A);
+    end
 end
 
 %% Plot
 figure;
-loglog(LmaxList, t_xz, 'o-', 'LineWidth', 1.5, 'DisplayName', 'xz-shear');
 hold on;
-loglog(LmaxList, t_yz, 's-', 'LineWidth', 1.5, 'DisplayName', 'yz-shear');
-loglog(LmaxList, t_xzo, 'o-', 'LineWidth', 1.5, 'DisplayName', 'xzo-shear');
-loglog(LmaxList, t_mz, 's-', 'LineWidth', 1.5, 'DisplayName', 'mz-shear');
-xlabel('L_{max}');
+for i = 1:nD
+    plot(LmaxList, ts(i,:), 'o-', 'LineWidth', 1.5, ...
+           'DisplayName', labels{i});
+end
+xscale('log'); yscale('log');
+xlabel('$L_{max}$');
 ylabel('Solve time (s)');
-title(sprintf('Backslash solve time vs L_{max} (\\beta = %.2g, sr = %.2g)', betaVal, sr));
+title(sprintf('Backslash solve time vs $L_{max}$ ($\\beta = %.2g, \\mathit{Pe} = %.2g$)', betaVal, sr));
 legend('Location', 'northwest');
 grid on;
 
 figure;
-loglog(ndof, t_xz, 'o-', 'LineWidth', 1.5, 'DisplayName', 'xz-shear');
 hold on;
-loglog(ndof, t_yz, 's-', 'LineWidth', 1.5, 'DisplayName', 'yz-shear');
-loglog(ndofo, t_xzo, 'o-', 'LineWidth', 1.5, 'DisplayName', 'xzo-shear');
-loglog(ndofm, t_mz, 's-', 'LineWidth', 1.5, 'DisplayName', 'mz-shear');
+for i = 1:nD
+    plot(ndof(i,:), ts(i,:), 'o-', 'LineWidth', 1.5, ...
+           'DisplayName', labels{i});
+end
+xscale('log'); yscale('log');
 xlabel('ndof');
 ylabel('Solve time (s)');
-title(sprintf('Backslash solve time vs ndofs (\\beta = %.2g, sr = %.2g)', betaVal, sr));
+title(sprintf('Backslash solve time vs ndofs ($\\beta = %.2g, \\mathit{Pe} = %.2g$)', betaVal, sr));
 legend('Location', 'northwest');
 grid on;

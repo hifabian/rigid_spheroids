@@ -16,8 +16,7 @@ beta = (rp.^2 - 1)./(rp.^2 + 1); % (-1: disk, 0: sphere, 1: rod)
 % Peclet numbers
 Pe = [1e0, 1e1, 1e2];
 Dr_mean = 3*kB*Temp*log(rp)/(pi*eta*lmean^3);
-syz = Dr_mean*Pe;
-sxz = 0.0;
+sxy = Dr_mean*Pe;
 
 % Grid
 Nchi   = 2^8;
@@ -32,12 +31,14 @@ thetaList = (0:Ntheta) * dtheta;
 
 [THETA, CHI] = meshgrid(thetaList, chiList);
 
+ops = build_operators(1024, 'store', false);
+
 %% Compute
-for i = 1:length(syz) % simple shear
-    Du = [0,0,0;0,0,syz(i);0,0,0];
-    init_mono = fp_init(Du, lmean, 1.0, Dr_mean, beta, ...
-        'verbose', true, 'Ladaptive', true);
-    result.psiReal = to_real_space(init_mono.psi0{1}, THETA, CHI, ...
+for i = 1:length(sxy) % simple shear
+    Du = [0,0,0;sxy(i),0,0;0,0,0];
+    flow = FlowInterface(Du, ops);
+    psi = solve_steady(flow, Dr_mean, beta, 'Ladaptive', false);
+    result.psiReal = to_real_space(psi, THETA, CHI, ...
         Lrecon, threshold);
     result.theta = THETA;
     result.chi = CHI;
