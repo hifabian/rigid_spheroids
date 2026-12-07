@@ -9,11 +9,11 @@ set(groot, 'defaultTextInterpreter', 'latex');
 set(groot, 'defaultAxesTickLabelInterpreter', 'latex');
 set(groot, 'defaultLegendInterpreter', 'latex');
 
-%% Simple shear flow xz
+%% Shear flow 2D
 Pe = [1e1, 1e3, 1e5];
-l = load(dataPath+"convergence_shear-xz_steady.mat").l;
-errs = load(dataPath+"convergence_shear-xz_steady.mat").errs;
-errsl2 = load(dataPath+"convergence_shear-xz_steady.mat").errsl2;
+l = load(dataPath+"convergence_shear.mat").l;
+errs = load(dataPath+"convergence_shear.mat").errs;
+errsl2 = load(dataPath+"convergence_shear.mat").errsl2;
 
 figure(1);
 hold on;
@@ -52,19 +52,20 @@ text(labelAx, -0.0, 1., '(a)', ...
 
 set(gcf, 'Units', 'centimeters', 'Position', [5 5 14 9]);
 
-exportgraphics(gcf,outputPath+"convergence_simple-shear-xz.pdf", ...
+exportgraphics(gcf,outputPath+"convergence_simple-shear.pdf", ...
                'ContentType','vector');
 
-%% Simple shear flow yz
+
+%% Planar extension 2D
 Pe = [1e1, 1e3, 1e5];
-l = load(dataPath+"convergence_shear-yz_steady.mat").l;
-errs = load(dataPath+"convergence_shear-yz_steady.mat").errs;
-errsl2 = load(dataPath+"convergence_shear-yz_steady.mat").errsl2;
+l = load(dataPath+"convergence_extension.mat").l;
+errs = load(dataPath+"convergence_extension.mat").errs;
+errsl2 = load(dataPath+"convergence_extension.mat").errsl2;
 
 figure(2);
 hold on;
 set(gca, 'Layer', 'top', 'LineWidth', 0.75, 'Box', 'on');
-ylim([1e-16, 1])
+ylim([1e-16, 1e3])
 xlim([0, 1000])
 yscale('log');
 ylabel("$\| \psi_\mathrm{ref}-\psi_{\ell_\mathrm{max}} \| \,/\, " + ...
@@ -98,5 +99,5 @@ text(labelAx, -0.0, 1., '(a)', ...
 
 set(gcf, 'Units', 'centimeters', 'Position', [5 5 14 9]);
 
-exportgraphics(gcf,outputPath+"convergence_simple-shear-yz.pdf", ...
+exportgraphics(gcf,outputPath+"convergence_planar-extension.pdf", ...
                'ContentType','vector');

@@ -12,47 +12,50 @@ set(groot, 'defaultLegendInterpreter', 'latex');
 Lref = 2048;  % 'Exact' solution for convergence test
 beta = 1.0;
 
+ops = build_operators(Lref, 'store', true);
 
-%% Simple shear xz
+%% Simple shear 2D
 Pe = [1e1, 1e3, 1e5];
 l = 2:4:1002;
 
+flow = FlowInterface([0,0;1,0], ops);
+
 errs = zeros(length(Pe), length(l));
 errsl2 = zeros(length(Pe), length(l));
-for idx = 1:length(Pe)
-    Du = [0,0,0;0,0,0;Pe(idx),0,0];
-    psiref = solve_steady(Lref, beta, Du, 'store', true);
+for i = 1:length(Pe)
+    psiref = solve_steady(flow, 1/Pe(i), beta, 'Lmax', Lref);
     npsiref = norm(psiref);  % orthonormality!
-    npsirefl2 = norm(psiref(2:4));
+    npsirefl2 = norm(psiref(2:6));
 
-    for jdx = 1:length(l)
-        psi = solve_steady(l(jdx), beta, Du, 'store', false);
+    for j = 1:length(l)
+        psi = solve_steady(flow, 1/Pe(i), beta, 'Lmax', l(j));
         psi(end+1:length(psiref)) = 0;
-        errs(idx, jdx) = norm(psi-psiref) / npsiref;
-        errsl2(idx, jdx) = norm(psi(2:4)-psiref(2:4)) / npsirefl2;
+        errs(i, j) = norm(psi-psiref) / npsiref;
+        errsl2(i, j) = norm(psi(2:6)-psiref(2:6)) / npsirefl2;
     end
 end
-save(dataPath+"convergence_shear-xz_steady.mat", 'l', 'errs', 'errsl2');
+save(dataPath+"convergence_shear.mat", 'l', 'errs', 'errsl2');
 
 
-%% Simple shear yz
-Pe = [1e1, 1e3, 1e5];
+%% Planar extension 2D
+Pe = [1e0, 1e2, 1e4];
 l = 2:4:1002;
 
+flow = FlowInterface([1,0;0,-1], ops);
+
 errs = zeros(length(Pe), length(l));
 errsl2 = zeros(length(Pe), length(l));
-for idx = 1:length(Pe)
-    Du = [0,0,0;0,0,0;0,Pe(idx),0];
-    psiref = solve_steady(Lref, beta, Du, 'store', true);
+for i = 1:length(Pe)
+    psiref = solve_steady(flow, 1/Pe(i), beta, 'Lmax', Lref);
     npsiref = norm(psiref);  % orthonormality!
-    npsirefl2 = norm(psiref(2:4));
+    npsirefl2 = norm(psiref(2:6));
 
-    for jdx = 1:length(l)
-        psi = solve_steady(l(jdx), beta, Du, 'store', false);
+    for j = 1:length(l)
+        psi = solve_steady(flow, 1/Pe(i), beta, 'Lmax', l(j));
         psi(end+1:length(psiref)) = 0;
-        errs(idx, jdx) = norm(psi-psiref) / npsiref;
-        errsl2(idx, jdx) = norm(psi(2:4)-psiref(2:4)) / npsirefl2;
+        errs(i, j) = norm(psi-psiref) / npsiref;
+        errsl2(i, j) = norm(psi(2:6)-psiref(2:6)) / npsirefl2;
     end
 end
-save(dataPath+"convergence_shear-yz_steady.mat", 'l', 'errs', 'errsl2');
+save(dataPath+"convergence_extension.mat", 'l', 'errs', 'errsl2');
 
