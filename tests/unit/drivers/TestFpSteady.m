@@ -182,6 +182,20 @@ classdef TestFpSteady < matlab.unittest.TestCase
             end
         end
 
+        function testLoutTrimsPsi(tc)
+            args = {'rates', [1 3], 'weights', [0.3 0.7], 'psi', true};
+            full = fp_steady(tc.Du3, [0.5 2], tc.beta, args{:}, tc.fixed{:});
+            cut  = fp_steady(tc.Du3, [0.5 2], tc.beta, args{:}, 'Lout', 4, ...
+                tc.fixed{:});
+            tc.verifySize(cut.psi{2,1}, [idx(4, 4, 4) 1]);
+            tc.verifyEqual(cut.psi{2,1}, full.psi{2,1}(1:idx(4, 4, 4)));
+            tc.verifyEqual(cut.Q, full.Q);                % Q from full solution
+            tc.verifyEqual(cut.input.Lout, 4);
+            big = fp_steady(tc.Du3, 1, tc.beta, 'psi', true, 'Lout', 2*tc.Lmax, ...
+                tc.fixed{:});
+            tc.verifySize(big.psi{1}, [idx(tc.Lmax, tc.Lmax, tc.Lmax) 1]);
+        end
+
         % ------------------------------------------------ input validation
         function testRejectsTimeDependentFlow(tc)
             tc.verifyError(@() fp_steady(@(t) tc.Du3, 1, tc.beta, tc.fixed{:}), ...
@@ -212,6 +226,13 @@ classdef TestFpSteady < matlab.unittest.TestCase
         function testRejectsNonFiniteRates(tc)
             tc.verifyError(@() fp_steady(tc.Du3, 1, tc.beta, ...
                 'rates', [1 NaN], tc.fixed{:}), 'fp_steady:rates');
+        end
+
+        function testRejectsInvalidLout(tc)
+            tc.verifyError(@() fp_steady(tc.Du3, 1, tc.beta, 'psi', true, ...
+                'Lout', 3, tc.fixed{:}), 'fp_steady:Lout');
+            tc.verifyError(@() fp_steady(tc.Du3, 1, tc.beta, 'Lout', [2 4], ...
+                tc.fixed{:}), 'fp_steady:Lout');
         end
     end
 

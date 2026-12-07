@@ -17,6 +17,11 @@ function result = fp_steady(Du0, Dr, beta, varargin)
 %   'weights'   (required if numel(Dr) > 1): quadrature weights (sum 1)
 %   'rates'     (default 1):        Multipliers of Du0
 %   'psi'       (default false):    Return the coefficient vectors
+%   'Lout'      (default []):       With 'psi': keep only l <= Lout (e.g. 2
+%                                   for Q, 4 for stress); Q is always
+%                                   computed from the full solution. Do not
+%                                   use for initial states of fp_unsteady,
+%                                   which run at the L of psi.
 %   'Lmax'      (default 2048):     Set smaller if not adaptive
 %   'Ladaptive' (default true),     Passed on to solve_steady
 %   'Lstart'    (default 16),       ...
@@ -30,13 +35,15 @@ function result = fp_steady(Du0, Dr, beta, varargin)
 %   result.Pe:         n_rates x n_rods      rate_i / Dr_j
 %   result.L:          n_rates x n_rods      Lused per solve
 %   result.converged:  n_rates x n_rods
-%   result.psi:        n_rates x n_rods cell (only if 'psi', true)
-%   result.input:      Du0, Dr, beta, rates, weights
+%   result.psi:        n_rates x n_rods cell (only if 'psi', true), each
+%                      idx(L,L,L) x 1 with L = min(Lout, Lused)
+%   result.input:      Du0, Dr, beta, rates, weights, Lout
 
     parser = inputParser;
     addParameter(parser,   'weights', []);
     addParameter(parser,     'rates', 1);
     addParameter(parser,       'psi', false);
+    addParameter(parser,      'Lout', []);
     addParameter(parser,      'Lmax', 2048);
     addParameter(parser, 'Ladaptive', true);
     addParameter(parser,    'Lstart', 16);
@@ -70,6 +77,10 @@ function result = fp_steady(Du0, Dr, beta, varargin)
     rates = opt.rates(:).';
     assert(all(isfinite(rates)), 'fp_steady:rates', ...
         'rates must be finite.');
+    if ~isempty(opt.Lout)
+        assert(isscalar(opt.Lout) && mod(opt.Lout, 2) == 0 && opt.Lout >= 0, ...
+            'fp_steady:Lout', 'Lout must be an even, non-negative scalar.');
+    end
 
     % Operators
     ops = build_operators(opt.Lmax, ...
@@ -96,7 +107,12 @@ function result = fp_steady(Du0, Dr, beta, varargin)
             Qrod(i,j,:) = order_matrix(psi);
             Lused(i,j) = info.Lused;
             conv(i,j) = info.converged;
-            if opt.psi, psi_all{i,j} = psi; end
+            if opt.psi
+                if ~isempty(opt.Lout) && opt.Lout < info.Lused
+                    psi = psi(1:idx(opt.Lout, opt.Lout, opt.Lout));
+                end
+                psi_all{i,j} = psi;
+            end
             Lstart = max(16, 2*floor(info.Lused/4));
             if opt.verbose
                 fprintf('rod %d/%d, rate %g (Pe = %g): L = %d\n', ...
@@ -114,6 +130,5 @@ function result = fp_steady(Du0, Dr, beta, varargin)
     result.converged = conv;
     if opt.psi, result.psi = psi_all; end
     result.input = struct('Du0', Du0, 'Dr', Dr, 'beta', beta, ...
-                          'rates', rates, 'weights', w);
+                          'rates', rates, 'weights', w, 'Lout', opt.Lout);
 end
-
