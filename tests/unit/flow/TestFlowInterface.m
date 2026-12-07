@@ -162,12 +162,21 @@ classdef TestFlowInterface < matlab.unittest.TestCase
         end
 
         function testRateValidation(tc)
-            % Negative or non-finite rates are rejected by the property
-            % validators (any error class, to be robust across releases)
+            % Non-finite rates are rejected by the property validators
+            % (any error class, to be robust across releases)
             f = FlowInterface(tc.Du3, tc.ops);
-            tc.verifyError(@() tc.setRate(f, -1), ?MException);
             tc.verifyError(@() tc.setRate(f, Inf), ?MException);
             tc.verifyError(@() tc.setRate(f, [1 2]), ?MException);
+        end
+
+        function testNegativeRateReversesFlow(tc)
+            r = -2.5; x = randn(tc.N, 1); Dr = 0.9; beta = 0.8;
+            f = FlowInterface(tc.Du3, tc.ops); f.rate = r;
+            g = FlowInterface(r*tc.Du3, tc.ops);
+            tc.verifyEqual(f.apply(0, x, Dr, beta), g.apply(0, x, Dr, beta), ...
+                'AbsTol', tc.tol);
+            tc.verifyLessThan(norm(full(f.jacobian(0, Dr, beta) ...
+                - g.jacobian(0, Dr, beta)), 'fro'), tc.tol);
         end
 
         function testTruncateReturnsCopy(tc)

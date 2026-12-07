@@ -15,7 +15,7 @@ classdef FlowInterface
 % The discretization uses real spherical harmonics up to Lmax.
 
     properties
-        rate (1,1) double {mustBeNonnegative, mustBeFinite} = 1
+        rate (1,1) double {mustBeFinite} = 1
     end
 
     properties (SetAccess = private)
