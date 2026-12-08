@@ -75,11 +75,17 @@ function [Sy, Sz, Sx, S, R, ExtChi, ExtTheta] = order_parameters(Q)
     vnorm(vnorm==0) = 1;                    % isotropic points: direction undefined
     vx = vx./vnorm; vy = vy./vnorm; vz = vz./vnorm;
 
-    % fix n <-> -n gauge freedom (director symmetry): pick nz >= 0
-    flip = vz < 0;
+    % fix n <-> -n gauge freedom (director symmetry): pick nz > 0; for a
+    % director in the xy-plane (nz = 0 up to round-off) pick ny > 0, and
+    % nx > 0 if also ny = 0, i.e. ExtChi in [0, pi) for in-plane directors
+    tol = 1e-12;
+    zeroZ = abs(vz) <= tol;
+    vz(zeroZ) = 0;                          % ExtTheta exactly pi/2 there
+    flip = (~zeroZ & vz < 0) ...
+         | (zeroZ & (vy < -tol | (abs(vy) <= tol & vx < 0)));
     vx(flip) = -vx(flip); vy(flip) = -vy(flip); vz(flip) = -vz(flip);
 
-    ExtTheta = acos(min(max(vz,-1),1));   % polar angle from +z, in [0, pi]
+    ExtTheta = acos(min(max(vz,-1),1));   % polar angle from +z, in [0, pi/2]
     ExtChi   = atan2(vy, vx);             % azimuthal angle in xy, in (-pi, pi]
 end
 

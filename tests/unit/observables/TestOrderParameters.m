@@ -160,6 +160,34 @@ classdef TestOrderParameters < matlab.unittest.TestCase
             tc.verifyEqual(ExtChi,   chi_fix,   'AbsTol', 1e-12);
         end
 
+        function testAnglesGaugeFix_InPlaneDirector(tc)
+            % Director in the xy-plane (nz = 0): the sign is fixed by
+            % ny > 0 (then nx > 0), so ExtChi = mod(chi0, pi) in [0, pi)
+            S0 = 0.6;
+            chi0 = deg2rad([-60 -30 0 10 45 90 120 150 179]);
+            Q = zeros(numel(chi0), 6);
+            for k = 1:numel(chi0)
+                n = [cos(chi0(k)); sin(chi0(k)); 0];
+                M = S0*(n*n' - eye(3)/3);
+                Q(k,:) = [M(1,1), M(2,2), M(3,3), M(1,2), M(2,3), M(1,3)];
+            end
+            [~,~,~,~,~, ExtChi, ExtTheta] = order_parameters(Q);
+            tc.verifyEqual(ExtChi(:), mod(chi0(:), pi), 'AbsTol', 1e-12);
+            tc.verifyEqual(ExtTheta(:), pi/2*ones(numel(chi0), 1), 'AbsTol', 1e-12);
+        end
+
+        function testAnglesGaugeFix_RoundOffInZ(tc)
+            % Round-off in nz must not flip an in-plane director by pi
+            chi0 = pi/3; S0 = 0.6;
+            for dz = [-1e-15, 0, 1e-15]
+                n = [cos(chi0); sin(chi0); dz]; n = n/norm(n);
+                M = S0*(n*n' - eye(3)/3);
+                Q = [M(1,1), M(2,2), M(3,3), M(1,2), M(2,3), M(1,3)];
+                [~,~,~,~,~, ExtChi] = order_parameters(Q);
+                tc.verifyEqual(ExtChi, chi0, 'AbsTol', 1e-12);
+            end
+        end
+
         function testBatchInputMatchesLoopOverRows(tc)
             % order_parameters should handle an (N x 6) input, giving
             % results identical to calling it row-by-row.
