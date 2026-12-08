@@ -48,7 +48,7 @@ function [psi, info] = solve_steady(flow, Dr, beta, varargin)
         b = level(L);
         err = NaN; converged = true;
     else
-        L = min(opt.Lstart, opt.Lmax);
+        L = min(opt.Lstart, opt.Lmax/2);
         b = level(L);
         err = Inf; converged = false;
         while L < opt.Lmax
