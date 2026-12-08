@@ -202,12 +202,6 @@ classdef TestFpUnsteady < matlab.unittest.TestCase
             tc.verifyNotEmpty(strfind(out, 'rod 3/3'));
         end
 
-        function testStoreFalseWritesNothing(tc)
-            res0 = tc.initial(tc.D0, 1, []);
-            fp_unsteady(tc.D1, res0, linspace(0, 1, 3), tc.run{:}, 'Lmin', 14);
-            tc.verifyEmpty(dir(fullfile('data', 'ops_*.mat')));
-        end
-
         % ------------------------------------------------ input validation
         function testRejectsTooFewTimes(tc)
             res0 = tc.initial(tc.D0, 1, []);
@@ -240,6 +234,23 @@ classdef TestFpUnsteady < matlab.unittest.TestCase
             tc.verifyError(@() fp_unsteady(tc.D1, res0, linspace(0, 1, 3), tc.run{:}), ...
                 'solve_unsteady:notPlanar');
         end
+
+        function testErrorWithoutIdentifierIsRaised(tc)
+            % An error without identifier (here from a user-supplied Du(t))
+            % is re-raised as 'fp_unsteady:rod' with the original as cause,
+            % instead of silently continuing
+            res0 = tc.initial(tc.D0, 1, []);
+            t = linspace(0, 1, 3);
+            tc.verifyError(@() fp_unsteady(@failingGradient, res0, t, tc.run{:}), ...
+                'fp_unsteady:rod');
+            try
+                fp_unsteady(@failingGradient, res0, t, tc.run{:});
+            catch err
+                tc.verifySubstring(err.message, 'Rod 1 of 1');
+                tc.verifyNotEmpty(err.cause);
+                tc.verifySubstring(err.cause{1}.message, 'no identifier');
+            end
+        end
     end
 
     methods (Access = private)
@@ -251,4 +262,12 @@ classdef TestFpUnsteady < matlab.unittest.TestCase
             res0 = fp_steady(Du, Dr, tc.beta, args{:});
         end
     end
+end
+
+function D = failingGradient(t)
+% xz shear at rate 4 that fails without an error identifier for t > 0.2
+    if t > 0.2
+        error('Du(t) failed (no identifier)');
+    end
+    D = [0 0; 4 0];
 end

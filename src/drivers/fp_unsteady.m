@@ -100,7 +100,10 @@ function result = fp_unsteady(Du, res0, t, varargin)
             [~, psi] = solve_unsteady(flow, Dr(j), beta(j), psi0{j}, t, ...
                 'RelTol', opt.RelTol, 'AbsTol', opt.AbsTol, 'lout', lout);
         catch err
-            error(err.identifier, 'Rod %d of %d: %s', j, nrod, err.message);
+            id = err.identifier;
+            if isempty(id), id = 'fp_unsteady:rod'; end
+            ME = MException(id, 'Rod %d of %d: %s', j, nrod, err.message);
+            throw(addCause(ME, err));
         end
 
         for k = 1:nt
