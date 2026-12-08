@@ -17,7 +17,8 @@ function ops = build_operators(Lmax, varargin)
 %   ops.L2:     L2 operator as a vector
 %   ops.iL:     Angular momentum operators {iLx, iLy, iLz}
 %   ops.S:      Strain operators {S^{(2,m)}, m=-2,...,2}
-    run('src/config.m');
+
+    dataPath = project_paths();
 
     parser = inputParser;
     addParameter(parser, 'verbose', false);
@@ -36,7 +37,7 @@ function ops = build_operators(Lmax, varargin)
         return;
     end
 
-    if alwaysread && isfile(dataPath+"ops_"+2048+".mat")
+    if alwaysread && Lmax <= 2048 && isfile(dataPath+"ops_"+2048+".mat")
         if verbose
             disp('> FILE FOUND: Reading matrices from file (2048)');
         end

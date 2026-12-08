@@ -1,2 +1,1 @@
-dataPath = 'data/';
-outputPath = 'outputs/';
+[dataPath, outputPath] = project_paths();
