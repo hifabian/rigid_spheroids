@@ -3,15 +3,16 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.17984051.svg)](https://doi.org/10.5281/zenodo.17984051)
 
 
-This project provides a numerical simulation tool based on the (Galerkin) spectral method using real spherical harmonics to solve the Fokker-Planck equation describing rigid spheroids in 3D that follow Brownian motion and are under influence of a flow field.
-Specifically, this simulation tool solves for the orientation distribution of rigid spheroids in a dilute solution, currently assuming the rotational diffusion coefficient for rods.
+This project provides a numerical simulation tool based on the (Galerkin) spectral method using real spherical harmonics to solve the Fokker-Planck equation describing rigid spheroids in 3D that follow Brownian motion and are under influence of a uniform flow field.
+Specifically, this simulation tool solves for the orientation distribution of rigid spheroids in a dilute solution.
 The system may either be a monodisperse or polydisperse system.
 The order parameter and extinction angle are directly evaluated.
-Currently, flows involving two shear planes are supported, which include:
-- Simple shear in `xz` or `zx`,
-- simple shear in `yz` or `zy`, and,
-- any combination of these.
+The flows supported are incompressible and either
+- `3x3`, or
+- `2x2`
+where the latter is solved in the `xz`-plane with output transformed back to the full basis.
 
-The flow may be steady or unsteady, i.e. transient, both in terms of the flow field and the spheroid's motion.
+The flow may be steady or transient, both in terms of the flow field and the spheroid's motion.
 
 For more details on the mathematics and references, see the documentation file in `doc/`.
+Example scripts are provided in `scripts/`.
