@@ -151,6 +151,23 @@ classdef TestSolveSteady < matlab.unittest.TestCase
             tc.verifyEqual(info.Lused, 8);
         end
 
+        function testAdaptiveLstartNotBelowLmax(tc)
+            % Lstart >= Lmax: start at Lmax/2 and compare once, instead of
+            % solving only at Lmax and reporting non-convergence
+            flow = FlowInterface(tc.Du3, tc.ops);
+            pf = solve_steady(flow, 1, tc.beta);
+            for Ls = [tc.Lmax, 2*tc.Lmax]
+                f = @() solve_steady(flow, 1, tc.beta, 'Ladaptive', true, ...
+                    'Lstart', Ls, 'threshold', 1e-6);
+                tc.verifyWarningFree(f);
+                [p, info] = f();
+                tc.verifyTrue(info.converged);
+                tc.verifyEqual(info.Lused, tc.Lmax);
+                tc.verifyLessThanOrEqual(info.err, 1e-6);
+                tc.verifyEqual(p, pf, 'AbsTol', 1e-14);
+            end
+        end
+
         % ------------------------------------------------ input validation
         function testRejectsTimeDependentFlow(tc)
             flow = FlowInterface(@(t) tc.Du3*cos(t), tc.ops);
