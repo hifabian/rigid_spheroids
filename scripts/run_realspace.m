@@ -31,7 +31,7 @@ thetaList = (0:Ntheta) * dtheta;
 
 [THETA, CHI] = meshgrid(thetaList, chiList);
 
-ops = build_operators(1024, 'store', false);
+ops = build_operators(512, 'store', false, 'verbose', true);
 
 %% Compute
 for i = 1:length(sxy) % simple shear
