@@ -65,6 +65,46 @@ classdef TestSolveSteady < matlab.unittest.TestCase
                 'RelTol', 10*eps*norm(tc.Du3));
         end
 
+        % -------------------------------------------- exact: Boltzmann
+        function testBoltzmannReference(tc)
+            % Check of the reference itself: zero amplitude is isotropic
+            ref = boltzmann_coefficients(eye(3), 0, 8);
+            tc.verifyEqual(ref, [1/sqrt(4*pi); zeros(idx(8,8,8)-1, 1)], ...
+                'AbsTol', 1e-14);
+        end
+
+        function testBoltzmannPureStrain(tc)
+            % Pure strain is a gradient flow: the exact steady state is
+            % psi = exp(beta Pe q.E.q / 2)/Z for any Pe and beta. Checks all
+            % S^{(2,m)} at every l, the d-normalization, Pe = rate/Dr and
+            % the sign of beta.
+            E3 = [0.3 0.5 -0.2; 0.5 -0.4 0.6; -0.2 0.6 0.1];
+            cases = {E3,              0.9, 2.5, 0.8   % 3D, all five modes
+                     [1 0; 0 -1],    -0.6, 3.0, 1.2   % planar basis, disks
+                     E3 + 0.7*eye(3), 0.9, 2.5, 0.8}; % trace is irrelevant
+            for k = 1:size(cases, 1)
+                [Du, beta, rate, Dr] = cases{k, :};
+                f = FlowInterface(Du, tc.ops); f.rate = rate;
+                psi = solve_steady(f, Dr, beta);
+                ref = boltzmann_coefficients(Du, beta*rate/(2*Dr), tc.Lmax);
+                tc.verifyEqual(psi, ref, 'AbsTol', 1e-12);
+            end
+        end
+
+        function testBoltzmannWithRotationAboutSymmetryAxis(tc)
+            % Uniaxial strain along z plus rotation about z: the Boltzmann
+            % state is axisymmetric, so the rotation leaves it invariant
+            % and it stays exact. Rotation about x breaks it (control).
+            Eu = diag([-0.5 -0.5 1]);
+            Wz = [0 1 0; -1 0 0; 0 0 0];          % w = [0 0 1]
+            Wx = [0 0 0; 0 0 1; 0 -1 0];          % w = [1 0 0]
+            ref = boltzmann_coefficients(Eu, tc.beta*3/2, tc.Lmax);
+            f = FlowInterface(Eu + 0.7*Wz, tc.ops); f.rate = 3;
+            tc.verifyEqual(solve_steady(f, 1, tc.beta), ref, 'AbsTol', 1e-12);
+            f = FlowInterface(Eu + 0.7*Wx, tc.ops); f.rate = 3;
+            tc.verifyGreaterThan(norm(solve_steady(f, 1, tc.beta) - ref, Inf), 1e-2);
+        end
+
         % ------------------------------------------------------ symmetries
         function testDrScaling(tc)
             % Only Du/Dr matters
@@ -185,4 +225,55 @@ classdef TestSolveSteady < matlab.unittest.TestCase
                 'Ladaptive', true, 'Lstart', 5), 'solve_steady:Lstart');
         end
     end
+end
+
+function b = boltzmann_coefficients(Du, a, L)
+% Spectral coefficients (up to l = L) of the Boltzmann distribution
+%
+%   psi(q) = exp(a q.E.q) / Z,   E = (Du + Du')/2,
+%
+% the exact steady state of the Fokker-Planck equation for pure strain
+% (and for axisymmetric strain plus rotation about its axis), with
+% a = beta*rate/(2*Dr). Computed independently of the operators: tensor
+% quadrature on the sphere and real spherical harmonics without the
+% Condon-Shortley phase (cos for m >= 0, sin for m < 0), in idx order.
+% Du is 2x2 (xz-plane) or 3x3; the trace of E only changes Z.
+    if isequal(size(Du), [2 2])
+        D3 = zeros(3); D3([1 3], [1 3]) = Du; Du = D3;
+    end
+    E = (Du + Du.')/2;
+
+    nx = 2*L + 40; nphi = 2*nx;          % resolves exp(a q.E.q) to eps
+    [x, wx] = gauss_legendre(nx);
+    phi = (0:nphi-1)*2*pi/nphi;
+    [X, PHI] = ndgrid(x, phi);
+    w = repmat(wx(:), nphi, 1)*(2*pi/nphi);
+    X = X(:); PHI = PHI(:); st = sqrt(1 - X.^2);
+    q = [st.*cos(PHI), st.*sin(PHI), X];
+
+    g = exp(a*sum((q*E).*q, 2));
+    g = g/(w.'*g);                       % int psi = 1
+
+    b = zeros(idx(L, L, L), 1);
+    for l = 0:2:L
+        P = legendre(l, X.');            % includes (-1)^m, removed below
+        for m = -l:l
+            k = abs(m);
+            N = (-1)^k*sqrt((2*l+1)/(4*pi) ...
+                * exp(gammaln(l-k+1) - gammaln(l+k+1)));
+            Y = N*P(k+1, :).';
+            if m > 0, Y = sqrt(2)*Y.*cos(k*PHI); end
+            if m < 0, Y = sqrt(2)*Y.*sin(k*PHI); end
+            b(idx(l, m, L)) = w.'*(Y.*g);
+        end
+    end
+end
+
+function [x, w] = gauss_legendre(n)
+% Golub-Welsch
+    k = 1:n-1;
+    beta = k./sqrt(4*k.^2 - 1);
+    [V, D] = eig(diag(beta, 1) + diag(beta, -1));
+    [x, i] = sort(diag(D));
+    w = 2*V(1, i).^2;
 end
