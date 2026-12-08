@@ -17,9 +17,10 @@ function ops = build_operators(Lmax, varargin)
 %   ops.L2:     L2 operator as a vector
 %   ops.iL:     Angular momentum operators {iLx, iLy, iLz}
 %   ops.S:      Strain operators {S^{(2,m)}, m=-2,...,2}
+    run('src/config.m');
 
     parser = inputParser;
-    addParameter(parser, 'verbose', true);
+    addParameter(parser, 'verbose', false);
     addParameter(parser, 'store', true);
     addParameter(parser, 'alwaysread', true);
     parse(parser, varargin{:});
@@ -27,19 +28,19 @@ function ops = build_operators(Lmax, varargin)
     store = parser.Results.store;
     alwaysread = parser.Results.alwaysread;
 
-    if alwaysread && isfile("data/ops_"+Lmax+".mat")
+    if alwaysread && isfile(dataPath+"ops_"+Lmax+".mat")
         if verbose
             disp('> FILE FOUND: Reading matrices from file');
         end
-        ops = load("data/ops_"+Lmax+".mat");
+        ops = load(dataPath+"ops_"+Lmax+".mat");
         return;
     end
 
-    if alwaysread && isfile("data/ops_"+2048+".mat")
+    if alwaysread && isfile(dataPath+"ops_"+2048+".mat")
         if verbose
             disp('> FILE FOUND: Reading matrices from file (2048)');
         end
-        ops = load("data/ops_"+2048+".mat");
+        ops = load(dataPath+"ops_"+2048+".mat");
         N = idx(Lmax, Lmax, Lmax);
         ops.Lmax = Lmax;
         ops.L2 = ops.L2(1:N);
@@ -58,6 +59,6 @@ function ops = build_operators(Lmax, varargin)
         if verbose
             disp('> Saving file for matrices');
         end
-        save("data/ops_"+Lmax+".mat", '-struct', 'ops');
+        save(dataPath+"ops_"+Lmax+".mat", '-struct', 'ops');
     end
 end
