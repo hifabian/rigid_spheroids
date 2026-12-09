@@ -9,8 +9,9 @@
     "contributors": [
     ],
     "title": "A (Galerkin) Spectral Method for Rigid Spheroids under Flow",
+    "version": "v4.0",
     "access_right": "open",
-    "license": "GPL-3",
+    "license": "gpl-3.0-or-later",
     "upload_type": "software",
     "language": "eng"
 }
