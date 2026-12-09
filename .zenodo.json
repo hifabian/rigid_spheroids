@@ -3,7 +3,7 @@
         {
             "name": "Hillebrand, Fabian",
             "orcid": "0000-0001-8996-8920",
-            "affiliation": "Okinawa Institute of Science and Technology Graduate University",
+            "affiliation": "Okinawa Institute of Science and Technology Graduate University"
         }
     ],
     "contributors": [
@@ -12,5 +12,5 @@
     "access_right": "open",
     "license": "GPL-3",
     "upload_type": "software",
-    "language": "eng",
+    "language": "eng"
 }
